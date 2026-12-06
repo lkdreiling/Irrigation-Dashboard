@@ -1,72 +1,47 @@
-# 🌱 Irrigation Dashboard v0.40.0
+# 🌱 Irrigation Dashboard v0.41.0
 
-Irrigation Dashboard is a localized, web-based Evapotranspiration (ET) application that helps you manage lawn and garden watering with precision. By pulling real-time weather data and calculating soil moisture depletion, it tells you exactly **when** to water and **how much** to apply.
+Irrigation Dashboard tells you, zone by zone, **whether to water today and how many minutes to set on the controller**. It keeps a daily soil-water "tank" for each zone from your soil, what is planted, your sprinklers and the local weather, and plans the next 16 days around your watering days, the rain forecast and freezes.
+
+Starting with v0.41 it is a single installable web app (phone home screen or Windows taskbar), built the same way as the [Crop & Water Field Book](https://github.com/lkdreiling/field-book). No server, no sign-up, no database: your zones are saved in your browser.
 
 ## 🚀 Quick Start (Web App)
 
-The easiest way to use the dashboard is directly through your web browser via **Streamlit Cloud**:
+Once GitHub Pages is turned on for this repository, open **https://lkdreiling.github.io/Irrigation-Dashboard/**. You can also double-click `run_irrigation_app.bat` (or `index.html`) in a downloaded copy.
 
-1. **Launch the App:** Open your deployment URL (e.g., `https://irrigation-dashboard.streamlit.app/`).
-2. **Add Secrets in Streamlit Cloud:** Set your deployment secrets in the Streamlit Cloud UI using the same keys expected by the app.
-3. **Configure Your Property:** Click on the **Property Settings** panel to input your local Zip Code.
-4. **Add Zones:** Fill out your crop/landscape characteristics, square footage, and irrigation flow rates to begin calculations immediately.
+1. **Look around the sample yard:** three sample zones (spray lawn, rotor lawn, drip beds) with made-up summer weather.
+2. **Add a zone:** tap **New zone**. Give the property a name and a ZIP code, address, or latitude, longitude, and tick your watering days. Then describe the zone: what is planted, sun, soil texture, slope, root depth, and the sprinklers. There are three ways to describe the sprinklers:
+   * **Count the heads** (easiest): head type and how many.
+   * **Area and flow:** square feet and GPM, with a water-meter helper to find the GPM.
+   * **Catch-can test** (most accurate): your can readings give the zone's real rate and distribution uniformity (DU).
+3. **Read the page:** today's answer (water, skip, hold off for a freeze, off season), the minutes to set and how to split them into cycles, the 16-day plan, cards for every zone at the property, the soil-water chart, the next 7 days of weather, and a month-by-month table for the year.
+4. **Keep it honest:** log what you ran (minutes or inches), and enter a soil check (feel or moisture meter) whenever you dig. The tank resets to what you found.
+5. **Rain delay:** pause the plan for 1 to 3 days with one tap.
+6. **Backup:** download a backup file and load it on another device (bottom of the page).
 
-*Note: Your session data is completely isolated. Test parameters or modifications made by other active sessions will not leak into or override your configuration profiles.*
+### 📱 Install as an app
 
-### Deployment Secrets
-
-The repository intentionally does not commit secret values. Keep the local secret file private and use the Streamlit Cloud secrets manager for hosted deployment.
-
-Example shape for hosted configuration:
-
-```toml
-[connections.postgresql]
-url = "postgresql://..."
-
-[supabase]
-url = "https://your-project.supabase.co"
-anon_key = "your-anon-key"
-service_role_key = "your-service-role-key"
-```
+* **iPhone (Safari):** Share, then **Add to Home Screen**.
+* **Android (Chrome):** ⋮ menu, then **Add to Home screen** (or **Install app**).
+* **Windows taskbar (Edge):** … menu, then **Apps**, then **Install this site as an app**, then right-click the taskbar icon and **Pin to taskbar**. In Chrome: ⋮ menu, **Cast, save, and share**, **Install page as app**.
 
 ## 🛠️ How it Works
 
-The system uses three core components to calculate your irrigation needs:
-* **Weather Engine:** Fetches ET0 and Rainfall data from Open-Meteo based on your Zip Code, caching weather requests locally to minimize bandwidth.
-* **Soil Math:** Uses audited hydraulic properties to calculate Plant Available Water (PAW) and Allowable Depletion based on your specific soil texture classification.
-* **Sequential Deficit Tracker:** Implements a true checkbook method that simulates daily root zone saturation. By evaluating weather history day-by-day chronologically, any water gain that exceeds field capacity is discarded as deep drainage or runoff rather than accumulating as "infinite credit."
+* **Weather engine:** daily high and low, rain, chance of rain, wind and FAO-56 reference ET (ET₀) from Open-Meteo: recorded weather since March 1, a 16-day forecast, and a 10-year history for normals and freeze dates. No API key.
+* **Soil tank:** usable water = (field capacity − wilting point) × root depth (Saxton & Rawls 2006 texture classes; Kirkham 2023). Water when the share you choose (default 50%) is used.
+* **Plant water use:** ET₀ × plant factor (WUCOLS) × sun-and-heat factor, with the FAO-56 stress factor past the water-now line. Rain counts after runoff (USDA TR-55 curve numbers for lawns).
+* **Minutes to set:** water needed ÷ sprinkler rate × 60 (Irrigation Association BMP Appendix C), times the scheduling multiplier 1 ÷ (0.4 + 0.6 × DU) (IA Landscape Irrigation Auditor).
+* **Cycle and soak:** cycles keep each run under the soil's maximum intake rate for its texture and slope, or under your own minutes-to-runoff.
 
-## 📥 Backups & Data Security
-
-Because cloud server environments are dynamic and reset occasionally, saving your configurations is highly streamlined:
-* **Download JSON Ledgers:** Scroll to the **Data Security & Backups** expander at the bottom of the dashboard to download your exact `Zone Profiles` and `Watering Logs` directly to your local computer as backup files.
-* **Restore Data:** You can re-upload your saved configuration files to restore your properties instantly if the cloud instance resets.
+Every method and number is listed in `SOURCES.md` and inside the app.
 
 ## 📂 Project Structure
 
-* `et_dashboard.py`: The main web interface, routing logic, and user controls.
-* `core_logic.py`: Handles soil physics math and coordinate lookups.
-* `data_manager.py`: Manages file storage, session isolation rules, and directory verification.
-* `IrrigationData/`: (Auto-generated) Stores property configurations, zone profiles, and watering history log ledgers.
+* `index.html`: the whole app (layout, soil, plant and sprinkler tables, weather, calculations).
+* `manifest.webmanifest`, `sw.js`, `icon-*.png`: install and offline support.
+* `run_irrigation_app.bat`: opens the app from a downloaded copy on Windows.
+* `irrigation_head_specs/`: manufacturer nozzle data behind the head-count averages.
+* `SOURCES.md`: references and methods. `TODO.md`: backlog. `CLAUDE.md`: working notes for Claude.
 
----
+## 🐍 Legacy Streamlit version (v0.39 and earlier)
 
-## 💻 Alternative Local Setup (Optional)
-
-If you wish to host the dashboard locally on your machine instead of using the web application:
-
-1. **Download the Code:** Download this repository as a ZIP file and extract it.
-2. **Environment:** Ensure you have [Anaconda](https://www.anaconda.com/) or Python 3.10+ installed.
-3. **Launch:** Double-click the `Run_Irrigation.bat` file to automatically install libraries and open the system on `localhost`.
-4. **Local Directory Button:** When running locally on Windows, an extra button appears in the **Data Security** tab allowing you to jump directly to your data folder via Windows File Explorer.
-
-### Running Locally Against the Shared Cloud Database
-
-By default, a local run falls back to local JSON storage. To instead point a local run at the same Supabase/Postgres database used by the hosted deployment (useful for testing with real shared data):
-
-1. Copy `streamlit_secrets.example.toml` to `.streamlit/secrets.toml` in the project root (this path is gitignored and will never be committed).
-2. Fill in the `[connections.postgresql]` URL from your Supabase project (**Project Settings → Database → Connection string**), plus the `[supabase]` block if desired.
-3. Launch the app as usual. The sidebar shows the live connection status: "☁️ Cloud sync active" when connected to Postgres, or "💾 Local-only mode" if it fell back to local JSON.
-
----
-*Developed for smart water management and healthy landscapes.*
+The earlier Streamlit + Supabase app (`et_dashboard.py`, `core_logic.py`, `data_manager.py`, `run_irrigation_dashboard.bat`, `requirements.txt`, `supabase_schema.sql`) is still in the repository and unchanged, so the Streamlit Cloud deployment keeps working until it is retired. Its zones and logs do not move to the web app automatically; re-enter them with **New zone**.

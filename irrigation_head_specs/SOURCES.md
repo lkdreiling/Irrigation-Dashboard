@@ -1,6 +1,6 @@
 # Irrigation Head Spec Database — Sources & Methodology
 
-Compiled 2026-07-18. Scope agreed with Levi: **core residential lineup** (the handful of
+Compiled 2026-07-18. Scope agreed with the owner: **core residential lineup** (the handful of
 product families that cover most home installs, not each manufacturer's full catalog),
 across four head types — spray, rotor, rotary/multi-stream, drip.
 

@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d5c8f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Irrigation">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Irrigation Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE an irrigation tech's notebook for a homeowner or grounds keeper: plain words, a clear yes or no, the minutes to set
+   IDEA a zone card from a controller door: what to run tonight, how long, and why
+   PICTURE the root-zone tank, the 16-day watering plan strip, and the zone cards for the whole yard
+   COLOUR white ground, water blue bar, soil brown, plant green, gold for heat, red for stress and freeze
+   TYPE Barlow Semi Condensed 700 + Barlow (same family as the Crop & Water Field Book)
+   LAYOUT laptop: verdict left, tank right, plan strip and zone cards full width; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#1a1c1f,#e9edf1);--mut:light-dark(#555b63,#a9b1ba);--line:light-dark(#dde2e8,#30363d);--card:light-dark(#f2f5f8,#1a1e23);--bar:light-dark(#1d5c8f,#163c5c);--grn:light-dark(#2f6b2a,#82c474);--soil:light-dark(#7a5230,#cf9f70);--soilf:light-dark(#efe4d6,#2b2219);--h2o:light-dark(#1c6fd1,#6aaaf5);--h2of:light-dark(#d7e7fb,#17304f);--gold:light-dark(#b07d0c,#e6b847);--red:light-dark(#b3261e,#ff8a80);--mutbar:light-dark(#8a8578,#8f887a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.brand,.big{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.05}
+h2{font-size:clamp(26px,3vw,34px);margin:0 0 6px;text-wrap:balance}
+h3{font-size:20px;margin:0 0 6px}
+p{margin:0 0 10px}
+a{color:var(--h2o)}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--card)}
+.bar{background:var(--bar);color:#fff;padding:10px max(5vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.brand{font-size:24px;margin-right:auto}
+.bar select{background:#fff;color:#1a1c1f;border:0;max-width:18em}
+.bar button{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.7)}
+.bar button:hover{background:rgba(255,255,255,.12)}
+button,select,input,textarea{font:inherit;font-size:16px;border-radius:8px}
+button,select,input{min-height:44px}
+button{cursor:pointer;padding:0 16px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
+button.sec{background:transparent;color:var(--ink)}
+button.lnk{border:0;background:none;color:var(--h2o);padding:0 6px;text-decoration:underline;min-height:32px}
+button.danger{background:transparent;color:var(--red);border-color:var(--red)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--h2o);outline-offset:2px}
+select,input,textarea{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+textarea{padding:8px 10px;width:100%;min-height:80px}
+input[type=checkbox],input[type=radio]{min-height:0;width:22px;height:22px;accent-color:var(--h2o)}
+label{font-weight:600}
+.msg{padding:12px max(5vw,16px);background:var(--h2of);border-bottom:1px solid var(--line)}
+.msg.warn{background:light-dark(#fff1d6,#3a2c0f)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:28px;align-items:start}
+.who{color:var(--mut);font-weight:600;margin-bottom:4px}
+.big{font-size:clamp(56px,9vw,100px);margin:0;color:var(--h2o)}
+.big.ok{color:var(--grn)}.big.off{color:var(--mut)}.big.stop{color:var(--red)}
+.stname{font-size:20px;font-weight:600;margin:6px 0 16px;max-width:60ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:8px 20px;margin-bottom:18px}
+.figs div{border-top:1.5px solid var(--line);padding-top:6px}
+.figs b{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:22px;line-height:1.15}
+.figs span{color:var(--mut);font-size:14px}
+.now{border:1.5px solid var(--h2o);border-radius:12px;padding:14px 16px}
+.now h3{color:var(--h2o)}
+.now ul{margin:0;padding:0;list-style:none}
+.now li{padding:6px 0;border-top:1px solid var(--line)}
+.now li:first-child{border-top:0}
+.now small{display:block;color:var(--mut);font-size:14px}
+.warnline{color:var(--red);font-weight:600}
+.tankbox{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:end}
+.tank{position:relative;height:250px;border:3px solid var(--soil);border-top:0;border-radius:0 0 14px 14px;background:var(--soilf);overflow:hidden}
+.tank .fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(var(--h2o),color-mix(in oklab,var(--h2o) 70%,#000));transition:height .6s}
+.tank .raw{position:absolute;left:-3px;right:-3px;border-top:2.5px dashed var(--red)}
+.tankt .big{font-size:clamp(48px,6vw,64px);color:var(--h2o)}
+.tankt p{font-size:15px}
+.sub{color:var(--mut);max-width:72ch}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btns button{min-height:40px;padding:0 12px}
+.plan{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;margin:16px 0 6px}
+.pd{border:1.5px solid var(--line);border-radius:8px;padding:6px 4px;text-align:center;font-size:13px;line-height:1.2;min-height:96px;background:var(--bg)}
+.pd b{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:15px}
+.pd i{display:block;font-style:normal;font-size:20px;margin:4px 0;font-family:"Barlow Semi Condensed",sans-serif;font-weight:700}
+.pd.w{border-color:var(--h2o);background:var(--h2of)}.pd.w i{color:var(--h2o)}
+.pd.r i{color:var(--h2o)}.pd.f i{color:var(--red)}.pd.x{opacity:.55}.pd.t{outline:2.5px solid var(--ink);outline-offset:1px}
+.zgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:14px}
+.zc{text-align:left;display:block;width:100%;min-height:0;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-weight:400}
+.zc.on{border-color:var(--h2o);box-shadow:0 0 0 1.5px var(--h2o)}
+.zc h3{margin:0 0 2px}
+.zc .v{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:24px;color:var(--h2o)}
+.zc .v.ok{color:var(--grn)}.zc .v.off{color:var(--mut)}.zc .v.stop{color:var(--red)}
+.zc .m{height:10px;border-radius:5px;background:var(--soilf);border:1px solid var(--soil);margin:8px 0 4px;overflow:hidden}
+.zc .m span{display:block;height:100%;background:var(--h2o)}
+.zc small{display:block;color:var(--mut);font-size:14px}
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);gap:28px;align-items:start}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Barlow,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.rec{border-radius:12px;padding:14px 16px;background:var(--bg);border:1.5px solid var(--h2o);margin-bottom:14px}
+.rec.bad{border-color:var(--red)}
+.dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:15px}
+.dl dt{color:var(--mut)}
+.dl dd{margin:0;text-align:right;font-weight:600;white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:10px}
+.key i{display:inline-block;width:14px;height:10px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:middle}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;color:var(--ink);min-height:36px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--h2o);color:#fff}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mut);font-size:14px}
+td{font-variant-numeric:tabular-nums}
+tr.now td{font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row>div{display:grid;gap:4px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;max-width:900px}
+.form>div{display:grid;gap:4px;align-content:start}
+.form .full{grid-column:1/-1}
+.form h3{grid-column:1/-1;margin:14px 0 0;padding-top:12px;border-top:1.5px solid var(--line)}
+.help{font-size:14px;color:var(--mut);font-weight:400}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}
+.days{display:flex;flex-wrap:wrap;gap:4px 14px}
+.days label{display:flex;gap:6px;align-items:center;font-weight:500}
+.calc{border:1.5px dashed var(--line);border-radius:10px;padding:12px}
+.list{list-style:none;padding:0;margin:12px 0 0}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:4px 0}
+details{border-top:1.5px solid var(--line);padding:10px 0}
+summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
+.refs{padding-left:20px;font-size:15px}
+.refs li{margin-bottom:6px}
+.cols{columns:2 340px;column-gap:36px}
+.cols p{break-inside:avoid}
+.ft{color:var(--mut);font-size:14px}
+@media(max-width:900px){.hero,.wgrid{grid-template-columns:minmax(0,1fr)}.tankbox{grid-template-columns:90px minmax(0,1fr)}.tank{height:180px}.plan{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:600px){.two,.form{grid-template-columns:minmax(0,1fr)}.plan{grid-template-columns:repeat(4,minmax(0,1fr))}table{font-size:13px}th,td{padding:6px 4px}.brand{width:100%}}
+@media(prefers-reduced-motion:reduce){.tank .fill{transition:none}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <div class="brand">Irrigation Dashboard</div>
+  <select id="zsel" aria-label="Choose a zone"></select>
+  <button id="bEdit" type="button">Edit zone</button>
+  <button id="bNew" type="button">New zone</button>
+</div></header>
+<div id="msg" class="msg" hidden></div>
+
+<section class="band alt" id="setup" hidden><div class="wrap">
+  <h2 id="setupH">New zone</h2>
+  <p class="sub">A zone is one valve on your controller. Fill in what you know; the rest is worked out from the weather at your place.</p>
+  <form id="zf" class="form" novalidate>
+    <h3 style="margin-top:0;border:0;padding:0">Property</h3>
+    <div><label for="pSel">Property</label><select id="pSel"></select></div>
+    <div><label for="pName">Property name</label><input id="pName" placeholder="e.g. Home"></div>
+    <div class="full"><label for="pLoc">Location <span class="help">ZIP code, address or town, or latitude, longitude</span></label><input id="pLoc" placeholder="67601   or   600 Park St, Hays KS   or   38.88, -99.33"></div>
+    <div class="full"><span style="font-weight:600">Days you are allowed or want to water</span><div class="days" id="pDays"></div><span class="help">Many towns set watering days. The plan only waters on the days ticked here.</span></div>
+    <div><label for="pOn">Sprinklers turned on <span class="help">(month and day)</span></label><input id="pOn" type="date"><span class="help">Leave blank to use the typical last spring frost here.</span></div>
+    <div><label for="pOff">Sprinklers winterized</label><input id="pOff" type="date"><span class="help">Leave blank to use the typical first hard freeze here.</span></div>
+
+    <h3>Zone</h3>
+    <div><label for="zName">Zone name</label><input id="zName" placeholder="e.g. Front lawn"></div>
+    <div><label for="zPlant">What is planted</label><select id="zPlant"></select></div>
+    <div><label for="zMicro">Sun and heat</label><select id="zMicro"><option value="0.8">Mostly shade</option><option value="0.9">Part shade</option><option value="1" selected>Full sun</option><option value="1.2">Hot spot (south wall, next to paving)</option></select></div>
+    <div><label for="zSoil">Soil texture</label><select id="zSoil"></select><span class="help">Not sure? Look it up on <a href="https://websoilsurvey.nrcs.usda.gov/" target="_blank" rel="noopener">Web Soil Survey</a>.</span></div>
+    <div><label for="zSlope">Slope</label><select id="zSlope"><option value="0">Flat or gentle (0 to 5%)</option><option value="1">Moderate (5 to 8%)</option><option value="2">Steep (8 to 12%)</option><option value="3">Very steep (over 12%)</option></select></div>
+    <div class="chk"><input id="zCompact" type="checkbox"><label for="zCompact">Soil is compacted (new construction, heavy foot traffic)</label></div>
+    <div><label for="zDepth">Root depth (inches)</label><input id="zDepth" type="number" min="2" max="36" step="1"><span class="help">Dig with a trowel and see where most roots stop. Filled in from the plant type.</span></div>
+    <div><label for="zMad">Let the soil dry to (% of usable water used)</label><select id="zMad"><option value="30">30% (keeps it lush, waters often)</option><option value="40">40%</option><option value="50" selected>50% (standard)</option><option value="60">60% (tougher plants)</option></select></div>
+
+    <h3>Sprinklers</h3>
+    <div class="full"><span style="font-weight:600">How do you want to describe this zone?</span>
+      <div class="days"><label><input type="radio" name="hm" value="easy" checked> Count the heads (easiest)</label><label><input type="radio" name="hm" value="adv"> Area and flow</label><label><input type="radio" name="hm" value="audit"> Catch-can test results (most accurate)</label></div></div>
+    <div><label for="zHead">Type of heads</label><select id="zHead"></select></div>
+    <div data-m="easy"><label for="zCount" id="zCountL">Number of heads on this zone</label><input id="zCount" type="number" min="1" max="200" step="1"></div>
+    <div data-m="easy" id="psBox"><label for="zPsize">Typical plant size</label><select id="zPsize"><option value="9">Small (annuals, small perennials)</option><option value="25" selected>Medium (typical shrub)</option><option value="64">Large (small tree, big shrub)</option></select></div>
+    <div data-m="adv audit"><label for="zArea">Zone area (square feet)</label><input id="zArea" type="number" min="1" step="1"><span class="help" data-m="audit">Optional. Used only for gallons.</span></div>
+    <div data-m="adv"><label for="zFlow">Zone flow (gallons per minute)</label><input id="zFlow" type="number" min="0.1" step="0.1"><span class="help">Use the water meter helper below if you don't know it.</span></div>
+    <div data-m="adv" class="full calc"><b>Water meter helper.</b> <span class="help">Turn off all other water. Read the meter, run only this zone for a few minutes, read it again.</span>
+      <div class="row" style="margin-top:8px"><div><label for="mA">First reading</label><input id="mA" type="number" step="0.1" style="width:8em"></div><div><label for="mB">Second reading</label><input id="mB" type="number" step="0.1" style="width:8em"></div><div><label for="mU">Meter reads in</label><select id="mU"><option value="1">gallons</option><option value="7.48052">cubic feet</option></select></div><div><label for="mT">Minutes run</label><input id="mT" type="number" min="1" step="1" value="5" style="width:6em"></div><button type="button" class="sec" id="bMeter">Work out flow</button></div><p class="help" id="mOut" style="margin:6px 0 0"></p></div>
+    <div data-m="audit" class="full calc"><b>Catch-can test.</b> <span class="help">Set out cans or straight-sided cups across the zone, run it (about 5 to 10 minutes for spray heads, 15 to 30 for rotors), then measure each one.</span>
+      <div class="row" style="margin-top:8px"><div><label for="aMin">Minutes run</label><input id="aMin" type="number" min="1" step="1" value="10" style="width:6em"></div><div><label for="aUnit">Readings are in</label><select id="aUnit"><option value="in">inches of depth</option><option value="ml">milliliters</option></select></div><div id="aDiaBox"><label for="aDia">Can opening (inches across)</label><input id="aDia" type="number" min="0.5" step="0.01" value="3" style="width:7em"></div></div>
+      <div style="margin-top:8px"><label for="aVals">Readings, one per can, separated by commas or spaces</label><textarea id="aVals" placeholder="0.21 0.18 0.25 0.12 0.20 0.22 0.15 0.19"></textarea></div>
+      <p class="help" id="aOut" style="margin:6px 0 0"></p></div>
+    <div><label for="zRunoff">Minutes until water runs off <span class="help">(optional)</span></label><input id="zRunoff" type="number" min="1" max="120" step="1"><span class="help">If you have watched this zone and seen water start to run off, enter when. It sets the cycle length.</span></div>
+    <div class="full" id="zSum" style="font-size:15px"></div>
+    <div class="full row"><button type="submit">Save zone</button><button type="button" class="sec" id="bCancel">Cancel</button><button type="button" class="danger" id="bDel">Delete zone</button><span id="zErr" class="warnline"></span></div>
+  </form>
+</div></section>
+
+<main>
+<section class="band"><div class="wrap">
+  <div class="hero">
+    <div>
+      <p class="who" id="who"></p>
+      <h1 class="big" id="verdict">…</h1>
+      <p class="stname" id="vsub"></p>
+      <div class="figs" id="figs"></div>
+      <div class="now" id="nowbox"></div>
+      <div class="btns" id="delay"></div>
+    </div>
+    <div class="tankbox" aria-label="Water left in the root zone">
+      <div class="tank" id="tank"><div class="fill" id="tfill"></div><div class="raw" id="traw"></div></div>
+      <div class="tankt" id="tankt"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Watering plan, next 16 days</h2>
+  <p class="sub" id="planSub"></p>
+  <div class="plan" id="plan"></div>
+  <div class="key"><span><i style="--c:var(--h2o)"></i>Water (minutes to set)</span><span>Rain amount and chance shown when rain is likely</span><span><i style="--c:var(--red)"></i>Freeze, hold off</span><span>Faded = not a watering day or sprinklers off</span></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 id="zgH">All zones</h2>
+  <p class="sub">Tap a zone to open it. Each card shows how much usable water is left in its root zone and what to set on the controller.</p>
+  <div class="zgrid" id="zgrid"></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2 id="wH">Soil water balance</h2>
+  <p class="sub" id="wSub"></p>
+  <div class="seg" role="group" aria-label="Chart range"><button type="button" id="vShort" aria-pressed="true">Last 6 weeks</button><button type="button" id="vLong" aria-pressed="false">Whole year</button></div>
+  <div class="wgrid" style="margin-top:14px">
+    <div><div class="fig" id="wfig"><svg id="wsvg" role="img" aria-label="Soil water chart"></svg></div>
+      <div class="key"><span><i style="--c:var(--h2o)"></i>Usable water in the root zone</span><span><i style="--c:var(--soilf);outline:1px solid var(--soil)"></i>Root-zone capacity</span><span><i style="--c:var(--red)"></i>Water-now line</span><span><i style="--c:color-mix(in srgb,var(--h2o) 55%,transparent)"></i>Rain</span><span><i style="--c:var(--grn)"></i>Watering (striped = planned)</span></div></div>
+    <div id="wside"></div>
+  </div>
+  <h3 style="margin-top:26px">Next 7 days</h3>
+  <div class="scroll" id="wx7"></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Watering log</h2>
+    <p class="sub">Log what you ran. Minutes are turned into inches with this zone's sprinkler rate.</p>
+    <div class="row"><div><label for="iDate">Date</label><input id="iDate" type="date"></div><div><label for="iAmt">Amount</label><input id="iAmt" type="number" min="0" max="600" step="1" style="width:7em"></div><div><label for="iUnit">In</label><select id="iUnit"><option value="min">minutes</option><option value="in">inches</option></select></div><button type="button" id="bAddI">Add</button></div>
+    <ul class="list" id="iList"></ul>
+  </div>
+  <div>
+    <h2>Check the soil</h2>
+    <p class="sub">Push a screwdriver or soil probe into the root zone and squeeze a handful, or read a moisture meter. Entering it resets the tank to what you found.</p>
+    <div class="row"><div><label for="cFeel">What you found</label><select id="cFeel"><option value="100">Wet, leaves water on fingers (full)</option><option value="75">Moist, forms a ball that holds (about 3/4 full)</option><option value="50">Slightly moist, weak ball that crumbles (about half)</option><option value="25">Dry, won't hold together (1/4 or less)</option><option value="m">Moisture meter reading…</option></select></div><div id="cVwcBox" hidden><label for="cVwc">Meter % by volume</label><input id="cVwc" type="number" min="0" max="60" step="0.5" style="width:7em"></div><div><label for="cDate">Date</label><input id="cDate" type="date"></div><button type="button" id="bChk">Apply</button></div>
+    <ul class="list" id="cList"></ul>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>This year by month</h2>
+  <p class="sub" id="moSub"></p>
+  <div class="scroll" id="months"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>How the numbers are made</h2>
+  <div class="cols">
+    <p><b>Soil water tank.</b> The root zone is treated as a tank (FAO-56 water balance, Allen et al., 1998). Its size is the water your soil holds between field capacity and the wilting point (Saxton and Rawls, 2006; Kirkham, 2023, ch. 4 and 10) times the root depth. The red line is where to water: once the share you chose (normally half) is used, plants start to feel it.</p>
+    <p><b>Plant water use.</b> Each day the plants use reference evapotranspiration (ET<sub>0</sub>, FAO-56 Penman-Monteith from Open-Meteo; Kirkham, 2023, ch. 28) times a landscape coefficient: the plant factor (WUCOLS; 0.8 for cool-season lawns, 0.6 for warm-season) times a sun and heat factor (Costello et al., 2000). If the soil gets past the red line, use slows down, the FAO-56 stress factor.</p>
+    <p><b>Rain.</b> Rain goes into the tank after runoff, worked out with USDA curve numbers for lawns and open space (TR-55). Anything above full drains below the roots and is not saved for later.</p>
+    <p><b>Minutes to set.</b> Run time = water needed ÷ sprinkler rate × 60, the Irrigation Association method (IA and ASIC, 2014, Appendix C). It is then multiplied by the scheduling multiplier 1 ÷ (0.4 + 0.6 × DU) so the driest quarter of the zone still gets enough (IA Landscape Irrigation Auditor). DU comes from your catch-can test, or a typical value for the head type (Mecham, 2004).</p>
+    <p><b>Cycle and soak.</b> Sprays put water down faster than most soils take it in (Kirkham, 2023, ch. 7 and 13). The run is split into cycles so each one stays under the soil's maximum rate for its texture and slope, or under your own minutes-to-runoff.</p>
+    <p><b>The plan.</b> On each watering day the app waters if the tank would cross the red line before the next watering day. It holds off when the forecast low is 34 °F or colder, or when rain with at least a 50% chance is expected to cover the need in the next two days. Past days use recorded weather; the next 16 days use the forecast.</p>
+  </div>
+  <details><summary>Assumptions to know</summary>
+    <ul class="refs">
+      <li>The tank is assumed full on March 1 after winter. If that is wrong for your yard, use Check the soil and the tank resets.</li>
+      <li>Soil is one texture through the root zone. Field capacity and wilting point are texture-class averages (Saxton and Rawls, 2006); a soil test or a probe is better.</li>
+      <li>Head counts use catalog averages for that head type (Rain Bird, Hunter, Toro and Orbit residential lines), spaced head to head, with the average head counted as a half circle (corners are quarter circles, edges half circles). This sets area and gallons; the sprinkler rate does not depend on it. A catch-can test replaces these with your zone's real numbers.</li>
+      <li>Typical DU without a test: fixed spray 0.55 and rotors 0.65 ("good" in Mecham, 2004), rotary nozzles 0.65, drip 0.80 (an estimate; drip is not measured with catch cans).</li>
+      <li>Maximum soil intake rates come from the widely used maximum precipitation rate table by soil and slope for covered ground (Hunter Industries). Sandy clay loam uses the "silt loam over compact subsoil" row, an estimate.</li>
+      <li>Watering season runs from the typical last 32 °F spring frost to the first 28 °F fall freeze (10-year median at your place) unless you set dates.</li>
+      <li>Plant factors are year-round averages; turf that has gone dormant in summer heat uses less.</li>
+    </ul>
+  </details>
+  <details open><summary>Sources</summary><ol class="refs" id="refs"></ol></details>
+  <details><summary>Backup and move to another device</summary>
+    <p class="sub">Your zones and logs are saved only in this browser. Download a backup file to keep them safe or to load them on another phone or computer.</p>
+    <div class="row"><button type="button" class="sec" id="bExp">Download backup</button><label class="sec" for="fImp" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;cursor:pointer">Load a backup</label><input id="fImp" type="file" accept=".json,application/json" hidden></div>
+    <p class="help" id="impOut"></p>
+  </details>
+  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/field-book/" target="_blank" rel="noopener">Crop &amp; Water Field Book</a>. Irrigation Dashboard v0.41.0</p>
+</div></section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAY=864e5,MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const d2n=s=>{const[y,m,d]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/DAY)};
+const n2d=n=>new Date(n*DAY).toISOString().slice(0,10);
+const realToday=()=>{const t=new Date();return Math.round(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/DAY)};
+const D=n=>new Date(n*DAY);
+const fmt=n=>MON[D(n).getUTCMonth()]+' '+D(n).getUTCDate();
+const fmtW=n=>WD[D(n).getUTCDay()]+' '+fmt(n);
+const fmtY=n=>fmt(n)+', '+D(n).getUTCFullYear();
+const mdk=n=>D(n).getUTCMonth()*32+D(n).getUTCDate();
+const doy=n=>n-Math.round(Date.UTC(D(n).getUTCFullYear(),0,1)/DAY)+1;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const c2f=c=>c==null?null:c*1.8+32;
+const f2=x=>(Math.round(x*100)/100).toFixed(2);
+const num=x=>Math.round(x).toLocaleString('en-US');
+
+const SRC={
+kirk:'Kirkham, M.B. (2023). Principles of Soil and Plant Water Relations, 3rd ed. Elsevier. Ch. 4 and 10 (field capacity, wilting point, available water), ch. 5 and 8 (tensiometers and moisture sensors), ch. 7 (water movement in saturated soil), ch. 13 (infiltration), ch. 15 and 16 (roots and water uptake), ch. 28 (potential evapotranspiration).',
+fao56:'Allen, R.G., Pereira, L.S., Raes, D., Smith, M. (1998). Crop evapotranspiration: guidelines for computing crop water requirements. FAO Irrigation and Drainage Paper 56. Rome: FAO. (Root-zone water balance, readily available water, water stress coefficient.)',
+iabmp:'Irrigation Association and American Society of Irrigation Consultants (2014). Landscape Irrigation Best Management Practices. Appendix C, Basic Landscape Irrigation Scheduling: maximum irrigation depth = available water × root depth × allowable depletion; precipitation rate = 96.3 × GPM ÷ area; run time = water need × 60 ÷ precipitation rate.',
+iaaud:'Irrigation Association (2011). Landscape Irrigation Auditor, 2nd ed. Falls Church, VA. (Catch-can test, lower-quarter distribution uniformity DU, net precipitation rate, scheduling multiplier 1 ÷ (0.4 + 0.6 × DU).)',
+mech:'Mecham, B. (2004). Using distribution uniformity to evaluate the quality of a sprinkler system. Irrigation Association technical paper. (DU ratings: fixed spray good 0.55, very good 0.65; rotors good 0.65, very good 0.70; audit averages near 0.50.)',
+oki:'Oki, L. (2016). Measuring distribution uniformity and calculating run time. UC Davis Department of Plant Sciences and California Center for Urban Horticulture.',
+ncsu:'Grabow, G., Miller, G., Pinnix, D. (2018, rev. 2022). Landscape Irrigation Auditing Made Simple. NC State Extension AG-838. (Catch-can run times and placement.)',
+wuc:'Costello, L.R., Jones, K.S. (2014). WUCOLS IV: Water Use Classification of Landscape Species. University of California Cooperative Extension and California Department of Water Resources. (Plant factors; cool-season turf 0.8, warm-season 0.6.)',
+lcm:'Costello, L.R., Matheny, N.P., Clark, J.R., Jones, K.S. (2000). A Guide to Estimating Irrigation Water Needs of Landscape Plantings in California: The Landscape Coefficient Method and WUCOLS III. UC Cooperative Extension and California Department of Water Resources. (Landscape coefficient = species × density × microclimate factor.)',
+ws:'U.S. EPA WaterSense (2014). Water Budget Approach, version 1.02. (Landscape coefficient ranges; gallons = inches × square feet × 0.6233.)',
+sax:'Saxton, K.E., Rawls, W.J. (2006). Soil water characteristic estimates by texture and organic matter for hydrologic solutions. Soil Science Society of America Journal 70:1569-1578.',
+rawls:'Rawls, W.J., Brakensiek, D.L., Saxton, K.E. (1982). Estimation of soil water properties. Transactions of the ASAE 25:1316-1320. (Texture-class soil properties; basis of the TR-55 hydrologic soil groups.)',
+tr55:'USDA Soil Conservation Service (1986). Urban Hydrology for Small Watersheds, TR-55. Table 2-2a: open space (lawns, parks) curve numbers; Appendix A: hydrologic soil groups by texture.',
+hunt:'Hunter Industries. Scheduling Irrigation (technical note): maximum precipitation rates by soil texture and slope; precipitation rate = 96.25 × GPM ÷ (head spacing × row spacing).',
+feel:'USDA Natural Resources Conservation Service (1997). Estimating soil moisture by feel and appearance. National Engineering Handbook Part 652, Irrigation Guide (210-vi-NEH).',
+csu:'Klett, J.E., Cox, R. Fall and Winter Watering. Colorado State University Extension Fact Sheet 7.211. (Water only when air and soil are above 40 °F with no snow cover, at midday, about once or twice a month in dry spells.)',
+heads:'Rain Bird, Hunter, Toro and Orbit residential spray, rotor, rotary nozzle and drip catalogs (compiled in this repository, irrigation_head_specs/). Catalog averages: fixed spray 10.5 ft radius at about 2.4 in/hr; rotary nozzles 21.6 ft at 0.52 in/hr; rotors 37 ft at 0.47 in/hr.',
+om:'Open-Meteo: ERA5 reanalysis (Hersbach et al., 2020, Quarterly Journal of the Royal Meteorological Society 146:1999-2049) for past weather, weather-model forecasts and ensemble rain chance for 16 days, and FAO-56 Penman-Monteith reference evapotranspiration.'
+};
+const SK=Object.keys(SRC);
+
+/* soils: name, field capacity, wilting point (m3/m3, Saxton and Rawls 2006 class values as used since v0.39), hydrologic group (TR-55 App. A), intake class */
+const SOILS={sand:['Sand',.07,.03,'A','cs'],lsand:['Loamy sand',.11,.05,'A','cs'],sloam:['Sandy loam',.18,.08,'A','sl'],loam:['Loam',.25,.12,'B','si'],siloam:['Silt loam',.29,.13,'B','si'],silt:['Silt',.30,.12,'B','si'],scl:['Sandy clay loam',.27,.17,'C','sic'],cloam:['Clay loam',.32,.20,'D','cl'],sicl:['Silty clay loam',.36,.21,'D','cl'],sc:['Sandy clay',.34,.24,'D','cl'],sic:['Silty clay',.38,.26,'D','cl'],clay:['Clay',.40,.28,'D','cl']};
+/* maximum precipitation rate, in/hr, [covered ground by slope class 0-5,5-8,8-12,12+], [bare]  (Hunter Industries table) */
+const MAXPR={cs:[[2,2,1.5,1],[2,1.5,1,.5]],csc:[[1.75,1.25,1,.75],[1.5,1,.75,.4]],sl:[[1.75,1.25,1,.75],[1,.8,.6,.4]],slc:[[1.25,1,.75,.5],[.75,.5,.4,.3]],si:[[1,.8,.6,.4],[.5,.4,.3,.2]],sic:[[.6,.5,.4,.3],[.3,.25,.15,.1]],cl:[[.2,.15,.12,.1],[.15,.1,.08,.06]]};
+const COMPACT={cs:'csc',sl:'slc',si:'sic'};
+const CN={good:{A:39,B:61,C:74,D:80},fair:{A:49,B:69,C:79,D:84}};
+/* plants: name, plant factor, default root depth (in), bare soil between plants */
+const PLANTS={cturf:['Cool-season lawn (bluegrass, fescue, ryegrass)',.8,6,0],wturf:['Warm-season lawn (bermuda, zoysia, buffalograss)',.6,6,0],shrub:['Shrubs and perennials, average water',.5,12,0],low:['Native or low-water plants',.3,12,0],ground:['Groundcover',.6,8,0],tree:['Established trees',.55,18,0],annual:['Annual flower bed',.8,6,1],veg:['Vegetable garden',1,12,1]};
+/* heads: name, gpm per head, radius ft (spaced head to head), typical DU */
+const HEADS={spray:['Fixed spray heads',2.8,10.5,.55],rotary:['Rotary nozzles (MP Rotator, R-VAN, Precision Rotating)',2.52,21.6,.65],rotor:['Rotors (gear-driven, long throw)',6.7,37,.65],drip:['Drip line or emitters',0,0,.8]};
+const DRIP_GPH_SQFT=.6,ARC=.5; /* average head on a home zone counted as a half circle (corners are quarters, edges halves) */
+
+/* ---------- storage ---------- */
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const ALLD=[true,true,true,true,true,true,true];
+const DEMO={props:[{id:'demop',demo:true,name:'Sample yard',loc:'Hays, KS 67601',place:'Hays, Kansas',lat:38.88,lon:-99.33,days:[false,true,false,true,false,true,false],on:'',off:'',pause:null,asOf:'2026-07-16'}],
+zones:[{id:'demo1',prop:'demop',demo:true,name:'Front lawn (sample)',plant:'cturf',micro:1,soil:'siloam',slope:0,compact:false,depth:6,mad:50,mode:'easy',head:'spray',count:8,psize:25,area:null,flow:null,pr:null,du:null,runoff:null,log:[{d:'2026-07-07',min:22,in:.86}],chk:[]},
+{id:'demo2',prop:'demop',demo:true,name:'Back lawn (sample)',plant:'cturf',micro:1.2,soil:'siloam',slope:1,compact:true,depth:6,mad:50,mode:'audit',head:'rotor',count:6,psize:25,area:4800,flow:null,pr:.42,du:.62,runoff:null,log:[{d:'2026-07-09',min:60,in:.42}],chk:[]},
+{id:'demo3',prop:'demop',demo:true,name:'Shrub beds (sample)',plant:'shrub',micro:.9,soil:'siloam',slope:0,compact:false,depth:12,mad:50,mode:'easy',head:'drip',count:30,psize:25,area:null,flow:null,pr:null,du:null,runoff:null,log:[],chk:[]}],active:'demo1'};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let ST=LS.get('irrdash-v1');if(!ST||!ST.zones||!ST.zones.length)ST=clone(DEMO);
+const save=()=>LS.set('irrdash-v1',ST);
+const zone=()=>ST.zones.find(z=>z.id===ST.active)||ST.zones[0];
+const propOf=z=>ST.props.find(p=>p.id===z.prop)||ST.props[0];
+let W=null,editing=null,view='short',CUR=null;
+
+/* ---------- weather ---------- */
+function ra(lat,J){const phi=lat*Math.PI/180,dr=1+.033*Math.cos(2*Math.PI*J/365),dl=.409*Math.sin(2*Math.PI*J/365-1.39),ws=Math.acos(clamp(-Math.tan(phi)*Math.tan(dl),-1,1));return 37.586*dr*(ws*Math.sin(phi)*Math.sin(dl)+Math.cos(phi)*Math.cos(dl)*Math.sin(ws))}
+function harg(tx,tn,lat,n){const x=(tx-32)/1.8,y=(tn-32)/1.8;return Math.max(0,.0023*.408*ra(lat,doy(n))*((x+y)/2+17.8)*Math.sqrt(Math.max(0,x-y)))}
+function synth(lat,s,e,seed){let k=seed;const r=()=>(k=k*16807%2147483647)/2147483647;let a=0;const out={s,tx:[],tn:[],p:[],et:[],pp:[],wd:[]};
+ for(let n=s;n<=e;n++){const J=doy(n),sh=(Math.abs(lat)-40)*1.3;a=.75*a+(r()-.5)*10;const wet=r()<.25;const tm=52-sh+27*Math.sin(2*Math.PI*(J-111)/365)+a-(wet?4:0);const dt=22+3*Math.sin(2*Math.PI*(J-100)/365);
+  const tx=tm+dt/2,tn=tm-dt/2;const pm=(.075+.06*Math.sin(2*Math.PI*(J-80)/365))*25.4;
+  out.tx.push(+tx.toFixed(1));out.tn.push(+tn.toFixed(1));out.p.push(wet?+(-Math.log(1-r()*.999)*pm/.25).toFixed(1):0);out.et.push(+(harg(tx,tn,lat,n)*1.1).toFixed(2));out.pp.push(wet?Math.round(55+r()*40):Math.round(r()*30));out.wd.push(Math.round(6+r()*16))}
+ return out}
+const toDays=c=>{const d={};c.tx.forEach((t,i)=>{d[c.s+i]={tx:t,tn:c.tn[i],p:c.p[i],et:c.et[i],pp:c.pp?c.pp[i]:null,wd:c.wd?c.wd[i]:null}});return d};
+function demoWx(P){const T=d2n(P.asOf),y=D(T).getUTCFullYear(),s=d2n((y-1)+'-09-01');return{demo:true,at:T,days:toDays(synth(P.lat,s,T+16,7919+y)),clim:synth(P.lat,d2n((y-10)+'-01-01'),d2n((y-1)+'-12-31'),104729)}}
+async function getJSON(u){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),20000);try{const r=await fetch(u,{signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
+const DV='temperature_2m_max,temperature_2m_min,precipitation_sum,et0_fao_evapotranspiration';
+const startOf=T=>{const y=D(T).getUTCFullYear(),s=d2n(y+'-03-01');return T>=s?s:d2n((y-1)+'-03-01')};
+async function fetchWx(P){const T=realToday(),s=startOf(T)-1,q=`latitude=${P.lat.toFixed(3)}&longitude=${P.lon.toFixed(3)}&daily=${DV}&timezone=auto`,days={};
+ const put=(j,pri)=>{const d=j.daily,u=j.daily_units||{};const pf=u.precipitation_sum==='inch'?25.4:1,ef=u.et0_fao_evapotranspiration==='inch'?25.4:1,tf=(u.temperature_2m_max||'').includes('F')?(x=>x):c2f,wf=(u.wind_speed_10m_max||'').includes('mp')?1:.6214;
+  d.time.forEach((t,i)=>{if(d.temperature_2m_max[i]==null||d.temperature_2m_min[i]==null)return;const n=d2n(t);const old=days[n];if(old&&!pri){old.pp=d.precipitation_probability_max?d.precipitation_probability_max[i]:old.pp;old.wd=d.wind_speed_10m_max&&d.wind_speed_10m_max[i]!=null?d.wind_speed_10m_max[i]*wf:old.wd;return}
+   days[n]={tx:+tf(d.temperature_2m_max[i]).toFixed(1),tn:+tf(d.temperature_2m_min[i]).toFixed(1),p:(d.precipitation_sum[i]||0)*pf,et:d.et0_fao_evapotranspiration[i]==null?null:d.et0_fao_evapotranspiration[i]*ef,pp:d.precipitation_probability_max?d.precipitation_probability_max[i]:(old?old.pp:null),wd:d.wind_speed_10m_max&&d.wind_speed_10m_max[i]!=null?d.wind_speed_10m_max[i]*wf:(old?old.wd:null)}})};
+ const y=D(T).getUTCFullYear();let clim=null;
+ const fc=getJSON(`https://api.open-meteo.com/v1/forecast?${q},precipitation_probability_max,wind_speed_10m_max&past_days=${clamp(T-s+1,1,92)}&forecast_days=16`);
+ const ar=s<T-85?getJSON(`https://archive-api.open-meteo.com/v1/archive?${q}&start_date=${n2d(s)}&end_date=${n2d(T-3)}`).catch(()=>null):Promise.resolve(null);
+ const cl=getJSON(`https://archive-api.open-meteo.com/v1/archive?${q}&start_date=${y-10}-01-01&end_date=${y-1}-12-31`).then(j=>{const d=j.daily,tf=((j.daily_units||{}).temperature_2m_max||'').includes('F')?(x=>x):c2f;clim={s:d2n(d.time[0]),tx:d.temperature_2m_max.map(x=>x==null?null:+tf(x).toFixed(1)),tn:d.temperature_2m_min.map(x=>x==null?null:+tf(x).toFixed(1)),p:d.precipitation_sum.map(x=>x||0),et:d.et0_fao_evapotranspiration}}).catch(()=>null);
+ const[a,f]=await Promise.all([ar,fc,cl]);if(a)put(a,true);put(f,false);
+ return{at:T,key:wkey(P),days,clim}}
+const wkey=P=>P.lat.toFixed(3)+','+P.lon.toFixed(3)+',v2';
+
+async function geocode(t){t=t.trim();let m=t.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+ if(m)return{lat:+m[1],lon:+m[2],place:(+m[1]).toFixed(3)+', '+(+m[2]).toFixed(3)};
+ m=t.match(/^\d{5}$/);if(m){const j=await getJSON('https://api.zippopotam.us/us/'+t);const p=j.places[0];return{lat:+p.latitude,lon:+p.longitude,place:p['place name']+', '+p['state abbreviation']+' '+t}}
+ try{const j=await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(t));if(j[0])return{lat:+j[0].lat,lon:+j[0].lon,place:j[0].display_name.split(',').slice(0,3).join(',')}}catch(e){}
+ const j=await getJSON('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(t.split(',')[0]));if(j.results&&j.results[0]){const r=j.results[0];return{lat:r.latitude,lon:r.longitude,place:r.name+', '+(r.admin1||r.country||'')}}
+ throw new Error('not found')}
+
+/* ---------- climate normals ---------- */
+const NM=new WeakMap();function normals(clim){if(!clim)return{};if(NM.has(clim))return NM.get(clim);const a={};
+ for(let i=0;i<clim.tx.length;i++){if(clim.tx[i]==null||clim.tn[i]==null)continue;const n=clim.s+i,k=mdk(n),o=a[k]||(a[k]={p:0,et:0,tx:0,tn:0,c:0,e:0});o.p+=clim.p[i]||0;o.tx+=clim.tx[i];o.tn+=clim.tn[i];if(clim.et[i]!=null){o.et+=clim.et[i];o.e++}o.c++}
+ for(const k in a){const o=a[k];o.p/=o.c;o.tx/=o.c;o.tn/=o.c;o.et=o.e?o.et/o.e:3}NM.set(clim,a);return a}
+const FM=new WeakMap();function frost(clim){if(!clim)return{fall:288,spring:105};if(FM.has(clim))return FM.get(clim);const fall={},spr={};
+ for(let i=0;i<clim.tn.length;i++){const t=clim.tn[i];if(t==null)continue;const n=clim.s+i,y=D(n).getUTCFullYear(),J=doy(n);if(J>213&&t<=28&&!fall[y])fall[y]=J;if(J<182&&t<=32)spr[y]=J}
+ const med=o=>{const v=Object.values(o).sort((a,b)=>a-b);return v.length?v[Math.floor(v.length/2)]:null};const r={fall:med(fall)||366,spring:med(spr)||1};FM.set(clim,r);return r}
+const MNORM=new WeakMap();function monthNormals(clim){if(!clim)return null;if(MNORM.has(clim))return MNORM.get(clim);const m=Array.from({length:12},()=>({p:0,et:0,c:0,e:0}));const yrs=new Set();
+ for(let i=0;i<clim.p.length;i++){const n=clim.s+i,mo=D(n).getUTCMonth();yrs.add(D(n).getUTCFullYear());m[mo].p+=clim.p[i]||0;if(clim.et[i]!=null){m[mo].et+=clim.et[i];m[mo].e++}m[mo].c++}
+ const r=m.map(o=>({p:o.p/yrs.size,et:o.e?o.et/o.e*(o.c/yrs.size):null}));MNORM.set(clim,r);return r}
+
+/* ---------- zone hydraulics ---------- */
+function hyd(z){const S=SOILS[z.soil]||SOILS.loam,Pl=PLANTS[z.plant]||PLANTS.cturf,H=HEADS[z.head]||HEADS.spray;let area,flow,pr,du=H[3],basis;
+ if(z.mode==='audit'&&z.pr>0){pr=+z.pr;du=z.du>0?+z.du:du;area=z.area>0?+z.area:null;flow=area?pr*area/96.25:null;basis='catch-can test'}
+ else if(z.mode==='adv'&&z.area>0&&z.flow>0){area=+z.area;flow=+z.flow;pr=96.25*flow/area;basis='area and flow'}
+ else{const c=Math.max(1,+z.count||1);if(z.head==='drip'){area=c*(+z.psize||25);flow=area*DRIP_GPH_SQFT/60}else{area=c*H[2]*H[2]*ARC;flow=c*H[1]*ARC}pr=96.25*flow/area;basis='head count'}
+ const awc=(S[1]-S[2])*12,TAW=awc*(+z.depth||Pl[2])/12,RAW=TAW*(+z.mad||50)/100,KL=Pl[1]*(+z.micro||1);
+ const cls=z.compact&&COMPACT[S[4]]?COMPACT[S[4]]:S[4],maxpr=MAXPR[cls][Pl[3]?1:0][clamp(+z.slope||0,0,3)];
+ const SM=1/(.4+.6*du),cn=CN[z.compact?'fair':'good'][S[3]];
+ return{S,Pl,H,area,flow,pr,du,SM,awc,TAW,RAW,KL,maxpr,cls,cn,basis}}
+function cycles(h,z,mins){if(mins<=0)return{n:1,each:0};let n;if(z.runoff>0)n=Math.ceil(mins/(+z.runoff));else n=h.pr>h.maxpr?Math.ceil(h.pr/h.maxpr):1;n=clamp(n,1,6);n=Math.min(n,Math.max(1,Math.floor(mins/4)));return{n,each:Math.ceil(mins/n)}}
+const runMin=(h,net)=>net>0&&h.pr>0?net/h.pr*60*h.SM:0;
+const gallons=(h,mins,net)=>h.flow?mins*h.flow:h.area?net*h.SM*h.area*.6233:null;
+
+/* ---------- model ---------- */
+function inSeason(P,clim,n){const fr=frost(clim),J=doy(n);const on=P.on?doy(d2n(D(n).getUTCFullYear()+P.on.slice(4))):fr.spring+1,off=P.off?doy(d2n(D(n).getUTCFullYear()+P.off.slice(4))):fr.fall-1;return on<=off?J>=on&&J<=off:J>=on||J<=off}
+function run(z,P,Wx,T,pf){if(pf==null)pf=T;const h=hyd(z),N=normals(Wx.clim),s=startOf(T),end=T+16,days=P.days||ALLD;
+ const irr={};(z.log||[]).forEach(e=>{const n=d2n(e.d);irr[n]=(irr[n]||0)+(+e.in||0)});
+ const chk={};(z.chk||[]).forEach(e=>{chk[d2n(e.d)]=e.pct});
+ const pause=P.pause?d2n(P.pause):-1;
+ const rows=[];for(let n=s;n<=end;n++){const w=Wx.days[n];let r;if(w&&w.tx!=null)r={tx:w.tx,tn:w.tn,p:(w.p||0)/25.4,et:(w.et??harg(w.tx,w.tn,P.lat,n))/25.4,pp:w.pp,wd:w.wd,src:n<=T?'o':'f'};else{const m=N[mdk(n)]||{p:0,et:2,tx:null,tn:null};r={tx:null,tn:null,p:m.p/25.4,et:m.et/25.4,pp:null,wd:null,src:'n'}}r.n=n;rows.push(r)}
+ const Sx=1000/h.cn-10,runoff=Pi=>Pi>.2*Sx?(Pi-.2*Sx)**2/(Pi+.8*Sx):0;
+ const effRain=r=>r.p-runoff(r.p);
+ let Dr=0;const wb=[];
+ for(let i=0;i<rows.length;i++){const r=rows[i],n=r.n,etc=r.et*h.KL,pre=Dr;
+  const season=inSeason(P,Wx.clim,n),allowed=!!days[D(n).getUTCDay()],paused=n<=pause;
+  let I=irr[n]||0,Ip=0,why='',net=0;
+  if(n>=pf&&season&&!paused&&allowed&&!I){let gap=1;while(gap<7&&!days[D(n+gap).getUTCDay()])gap++;
+   const proj=pre+etc*gap;
+   if(proj>=h.RAW&&pre>.03){let r2=0;for(let k=0;k<2&&i+k<rows.length;k++){const q=rows[i+k];if(q.src!=='n'&&(q.pp==null||q.pp>=50))r2+=effRain(q)}
+    if(r.src!=='n'&&r.tn!=null&&r.tn<=34)why='freeze';
+    else if(r2>.05&&proj-r2<h.RAW)why='rain';
+    else{net=pre;Ip=net*h.SM;why='water'}}}
+  else if(n>=T&&!season)why='off';else if(n>=T&&paused)why='paused';else if(n>=T&&!allowed)why='notday';
+  const Q=runoff(r.p),ks=Dr>h.RAW?Math.max(0,(h.TAW-Dr)/(h.TAW-h.RAW)):1,eta=ks*etc;
+  Dr=Dr-(r.p-Q)-I-Ip+eta;let dp=0;if(Dr<0){dp=-Dr;Dr=0}if(Dr>h.TAW)Dr=h.TAW;
+  if(chk[n]!=null)Dr=h.TAW*(1-chk[n]/100);
+  wb.push({n,src:r.src,tx:r.tx,tn:r.tn,et:r.et,pp:r.pp,wd:r.wd,p:r.p,Q,I,Ip,net,why,pre,Dr,etc,eta,ks,dp,season})}
+ const today=wb.find(o=>o.n===T)||wb[wb.length-1],next=wb.find(o=>o.n>T&&o.why==='water');
+ return{z,P,h,s,T,wb,today,next}}
+
+/* ---------- verdict ---------- */
+function verdict(R){const{h,today:t,next,z}=R;const ag=R.wb.filter(o=>o.n<R.T).pop()||t;const D0=t.pre;
+ const pct=Math.round(100*(1-D0/h.TAW));let v,cls,sub;
+ if(t.why==='water'){const m=runMin(h,t.net),c=cycles(h,z,m);v=Math.round(m)+' min';cls='';sub=`Water today. Set this zone for ${Math.round(m)} minutes`+(c.n>1?`, split into ${c.n} cycles of about ${c.each} minutes with 30 to 60 minutes between starts so it soaks in.`:'.')}
+ else if(t.I>0){v='Watered';cls='ok';sub=`You logged ${f2(t.I)} in today.`}
+ else if(t.why==='off'){v='Off season';cls='off';sub='Sprinklers are usually winterized here now.'}
+ else if(t.why==='paused'){v='Rain delay';cls='off';sub=`Watering is paused through ${fmtW(d2n(R.P.pause))}.`}
+ else if(t.why==='freeze'){v='Hold off';cls='stop';sub=`Water is due, but the low tonight is ${Math.round(t.tn)} °F. Wait for a warmer day so pipes and heads don't freeze.`}
+ else if(t.why==='rain'){v='Skip';cls='ok';sub='Water is nearly due, but rain in the next two days should cover it.'}
+ else if(t.why==='notday'){v='Not today';cls='off';sub='Today is not one of your watering days.'}
+ else{v='No water';cls='ok';sub='The soil has enough water today.'}
+ if(next&&t.why!=='water')sub+=` Next watering ${fmtW(next.n)}${next.src==='n'?' (estimate)':''}, about ${Math.round(runMin(h,next.net))} minutes.`;
+ return{v,cls,sub,pct,D0}}
+
+/* ---------- render ---------- */
+function msg(t,cls){const m=$('#msg');m.hidden=!t;m.className='msg'+(cls?' '+cls:'');m.textContent=t||''}
+function render(){const z=zone(),P=propOf(z);if(!W)return;const T=P.demo?d2n(P.asOf):realToday();const R=run(z,P,W,T);CUR=R;const{h,wb,today:t}=R;const V=verdict(R);
+ $('#who').textContent=`${P.name} · ${z.name} · ${P.place||P.loc}`;
+ const vb=$('#verdict');vb.textContent=V.v;vb.className='big '+V.cls;$('#vsub').textContent=V.sub;
+ const l7=wb.filter(o=>o.n<T&&o.n>=T-7),n7=wb.filter(o=>o.n>=T&&o.n<T+7),rain7=n7.reduce((a,o)=>a+(o.src!=='n'?o.p:0),0),pp7=Math.max(0,...n7.filter(o=>o.p>.05&&o.pp!=null).map(o=>o.pp));
+ const m=t.why==='water'?runMin(h,t.net):R.next?runMin(h,R.next.net):runMin(h,h.RAW),g=gallons(h,m,t.why==='water'?t.net:R.next?R.next.net:h.RAW);
+ $('#figs').innerHTML=[
+  [f2(V.D0)+' in','Used since full (of '+f2(h.TAW)+' in the root zone can hold)'],
+  [f2(h.RAW)+' in','Water when this much is used ('+(z.mad||50)+'%)'],
+  [f2(t.etc)+' in/day','Plant water use today (ET₀ '+f2(t.et)+' × '+h.KL.toFixed(2)+')'],
+  [f2(rain7)+' in'+(pp7?' · '+pp7+'%':''),'Rain forecast, next 7 days'+(pp7?' (chance on the wettest day)':'')],
+  [f2(h.pr)+' in/hr','Sprinkler rate ('+h.basis+'), DU '+h.du.toFixed(2)],
+  [Math.round(m)+' min'+(g?' · '+num(g)+' gal':''),t.why==='water'?'Run time today':R.next?'Next run time':'Run time at the water-now line']
+ ].map(x=>`<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+ renderNow(R,V);renderDelay(R);renderTank(R,V);renderPlan(R);renderZones(T);renderSide(R);renderWater();renderWx7(R);renderLists(R);renderMonths(R)}
+function renderNow(R,V){const{h,z,today:t,wb}=R,c=cycles(h,z,runMin(h,h.RAW)),items=[];
+ if(t.why==='off'){const dry=t.pre>h.RAW,mild=wb.filter(o=>o.n>=R.T&&o.n<R.T+7&&o.src!=='n'&&o.tx>45&&o.tn>25);
+  items.push(['Off season','Watering season here runs '+seasonText(R.P)+'. The tank keeps counting rain and plant use over winter.']);
+  if(dry&&mild.length)items.push(['Dry winter: give trees, shrubs and lawn a drink','The soil is dry and '+fmtW(mild[0].n)+' should be above 40 °F. Hand-water at midday with no snow on the ground, about once or twice a month in dry spells (CSU Extension 7.211).']);}
+ if(h.pr>h.maxpr)items.push(['Cycle and soak',`This zone puts down ${f2(h.pr)} in/hr; ${SOILS[z.soil][0].toLowerCase()}${z.compact?' (compacted)':''} on this slope takes about ${f2(h.maxpr)} in/hr. ${z.runoff>0?'Using your '+z.runoff+'-minute runoff time.':'Split long runs into cycles.'}`]);
+ if(h.flow&&h.flow>15)items.push(['High flow',`${h.flow.toFixed(1)} GPM is a lot for one zone; many homes cannot supply it. Check that heads are not running at low pressure.`]);
+ const wind=wb.find(o=>o.n===R.T);if(wind&&wind.wd>15&&t.why==='water')items.push(['Windy',`Wind near ${Math.round(wind.wd)} mph today. Water at dawn when it is calm so spray lands where it should.`]);
+ if(h.du<.6&&z.mode!=='audit')items.push(['Run a catch-can test',`Without a test the app assumes DU ${h.du.toFixed(2)}, which adds ${Math.round((h.SM-1)*100)}% to run times. Fixing low heads and testing often saves water.`]);
+ if(!items.length)items.push(['Water deep, not often','Watering only when the tank reaches the red line, then refilling it, grows deeper roots than a little every day.']);
+ $('#nowbox').innerHTML='<h3>Good to know</h3><ul>'+items.map(x=>`<li><b>${esc(x[0])}</b><small>${esc(x[1])}</small></li>`).join('')+'</ul>'}
+function seasonText(P){const fr=frost(W.clim),y=2001,a=P.on?d2n(y+P.on.slice(4)):d2n(y+'-01-01')+fr.spring,b=P.off?d2n(y+P.off.slice(4)):d2n(y+'-01-01')+fr.fall-2;return fmt(a)+' to '+fmt(b)}
+function renderDelay(R){const P=R.P;$('#delay').innerHTML=P.pause&&d2n(P.pause)>=R.T?`<button type="button" class="sec" data-delay="0">Cancel rain delay</button>`:`<span class="help" style="align-self:center">Rain delay:</span><button type="button" class="sec" data-delay="1">1 day</button><button type="button" class="sec" data-delay="2">2 days</button><button type="button" class="sec" data-delay="3">3 days</button>`}
+function renderTank(R,V){const{h,today:t}=R,f=clamp(1-t.pre/h.TAW,0,1);$('#tfill').style.height=(f*100)+'%';$('#traw').style.bottom=((1-h.RAW/h.TAW)*100)+'%';
+ $('#tankt').innerHTML=`<p class="big">${Math.round(f*100)}%</p><p><b>${f2(h.TAW-t.pre)} in</b> of usable water left in the top ${+R.z.depth||h.Pl[2]} in of ${esc(h.S[0].toLowerCase())}.</p><p class="help">Red dashes: water-now line at ${100-(+R.z.mad||50)}% left.</p>`}
+function renderPlan(R){const{h,z,wb,T}=R,P=R.P,days=P.days||ALLD,d=wb.filter(o=>o.n>=T&&o.n<T+16);
+ $('#planSub').textContent=`Watering days: ${days.every(Boolean)?'every day':WD.filter((_,i)=>days[i]).join(', ')}. Season ${seasonText(P)}. Minutes include the scheduling multiplier (×${h.SM.toFixed(2)}).`;
+ $('#plan').innerHTML=d.map(o=>{let c='',i='',s='';if(o.why==='water'){const m=runMin(h,o.net),cy=cycles(h,z,m);c='w';i=Math.round(m)+'′';s=cy.n>1?cy.n+'×'+cy.each+' min':'water'}
+  else if(o.n===T&&o.I>0){c='w';i='✓';s='watered'}
+  else if(o.why==='freeze'){c='f';i='❄';s='freeze'}
+  else if(o.p>.05&&(o.pp==null||o.pp>=40)&&o.src!=='n'){c='r';i=f2(o.p)+'″';s=(o.pp!=null?o.pp+'% ':'')+'rain'}
+  else if(o.why==='off'||o.why==='notday'||o.why==='paused'){c='x';i='–';s=o.why==='off'?'off':o.why==='paused'?'delay':'off day'}
+  else{i='–';s='ok'}
+  return`<div class="pd ${c}${o.n===T?' t':''}${o.src==='n'?' x':''}" title="${esc(fmtW(o.n))}"><b>${WD[D(o.n).getUTCDay()]}</b>${D(o.n).getUTCDate()}<i>${i}</i>${esc(s)}<br><span class="help">${Math.round(100*(1-o.Dr/h.TAW))}% left</span></div>`}).join('')}
+function renderZones(T){const z0=zone(),P=propOf(z0),zs=ST.zones.filter(z=>z.prop===P.id);$('#zgH').textContent='All zones at '+P.name;
+ $('#zgrid').innerHTML=zs.map(z=>{const R=run(z,P,W,T),V=verdict(R),f=clamp(1-R.today.pre/R.h.TAW,0,1);return`<button type="button" class="zc${z.id===z0.id?' on':''}" data-z="${esc(z.id)}"><h3>${esc(z.name)}</h3><small>${esc(R.h.Pl[0])} · ${esc(R.h.H[0])}</small><div class="m"><span style="width:${(f*100).toFixed(0)}%"></span></div><small>${Math.round(f*100)}% of usable water left</small><div class="v ${V.cls}">${esc(V.v)}</div><small>${R.next&&R.today.why!=='water'?'Next: '+esc(fmtW(R.next.n))+', '+Math.round(runMin(R.h,R.next.net))+' min':esc(R.today.why==='water'?'Today':'No watering planned in 16 days')}</small></button>`}).join('')}
+function renderSide(R){const{wb,T,h}=R,sum=(k,a,b)=>wb.filter(o=>o.n>=a&&o.n<b).reduce((s,o)=>s+o[k],0),s=R.s;
+ $('#wside').innerHTML=`<dl class="dl"><dt>Root zone holds</dt><dd>${f2(h.TAW)} in</dd><dt>Soil holds per foot</dt><dd>${f2(h.awc)} in</dd><dt>Landscape coefficient</dt><dd>${h.KL.toFixed(2)}</dd><dt>Plant use, last 7 days</dt><dd>${f2(sum('eta',T-7,T))} in</dd><dt>Rain, last 7 days</dt><dd>${f2(sum('p',T-7,T))} in</dd><dt>Watering, last 7 days</dt><dd>${f2(sum('I',T-7,T))} in</dd><dt>Since ${fmt(s)}: rain</dt><dd>${f2(sum('p',s,T))} in</dd><dt>Since ${fmt(s)}: plant use</dt><dd>${f2(sum('eta',s,T))} in</dd><dt>Since ${fmt(s)}: watering</dt><dd>${f2(sum('I',s,T))} in</dd><dt>Ran off the surface</dt><dd>${f2(sum('Q',s,T))} in</dd><dt>Drained below roots</dt><dd>${f2(sum('dp',s,T))} in</dd><dt>Scheduling multiplier</dt><dd>×${h.SM.toFixed(2)}</dd><dt>Soil intake limit</dt><dd>${f2(h.maxpr)} in/hr</dd></dl>`;
+ $('#wSub').textContent=`Tank counted from ${fmtY(s)}, assumed full then unless you checked the soil. The shaded part after today uses the forecast.`}
+function renderWater(){if(!CUR)return;const svg=$('#wsvg'),R=CUR,T=R.T,wb=R.wb.filter(o=>view==='long'||o.n>=T-42);if(!wb.length){svg.innerHTML='';return}const TAW=R.h.TAW,RAW=R.h.RAW;
+ const Wd=svg.clientWidth,H=svg.clientHeight,m={l:48,r:12,t:14,b:100},rain=46,cw=Wd-m.l-m.r,ch=H-m.t-m.b,n0=wb[0].n,n1=Math.max(wb[wb.length-1].n,n0+1);
+ const x=n=>m.l+(n-n0)/(n1-n0)*cw,mx=TAW*1.08,y=v=>m.t+ch-v/mx*ch,ry=H-26,rs=v=>Math.min(rain,v/1.5*rain);
+ const path=f=>wb.map((o,i)=>(i?'L':'M')+x(o.n).toFixed(1)+' '+y(f(o)).toFixed(1)).join('');
+ const area=f=>path(f)+`L${x(wb[wb.length-1].n).toFixed(1)} ${y(0)}L${x(n0)} ${y(0)}Z`;
+ let g='';const step=mx>3?1:mx>1.2?.5:.25;for(let v=0;v<=mx;v+=step)g+=`<line x1="${m.l}" x2="${Wd-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${v} in</text>`;
+ let mt='';if(view==='long'){const d0=D(n0);for(let k=0;k<16;k++){const n=Math.round(Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+k+1,1)/DAY);if(n>n1)break;if(Wd<520&&k%2)continue;mt+=`<line x1="${x(n)}" x2="${x(n)}" y1="${m.t}" y2="${ry}" stroke="var(--line)"/><text x="${x(n)+3}" y="${H-8}">${MON[D(n).getUTCMonth()]}</text>`}}
+ else{let k=0;for(let n=n0;n<=n1;n++){if(D(n).getUTCDay()!==1)continue;if(Wd<560&&k++%2)continue;mt+=`<line x1="${x(n)}" x2="${x(n)}" y1="${m.t}" y2="${ry}" stroke="var(--line)"/><text x="${x(n)+3}" y="${H-8}">${fmt(n)}</text>`}}
+ const bw=Math.max(1.5,cw/(n1-n0)*.7);const bars=wb.map(o=>(o.p>.02?`<rect x="${x(o.n)-bw/2}" y="${ry-rs(o.p)}" width="${bw}" height="${rs(o.p)}" fill="var(--h2o)" opacity=".55"/>`:'')+(o.I>0?`<rect x="${x(o.n)-bw/2}" y="${ry-rs(o.p)-rs(o.I)}" width="${bw}" height="${rs(o.I)}" fill="var(--grn)"/>`:'')+(o.Ip>0?`<rect x="${x(o.n)-bw/2}" y="${ry-rs(o.p)-rs(o.Ip)}" width="${bw}" height="${rs(o.Ip)}" fill="url(#hatch)" stroke="var(--grn)"/>`:'')).join('');
+ const fx=x(clamp(T,n0,n1));
+ svg.innerHTML=`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="var(--grn)"/></pattern></defs>${g}${mt}<path d="${area(()=>TAW)}" fill="var(--soilf)" stroke="var(--soil)" stroke-width="1.5"/><path d="${area(o=>TAW-o.Dr)}" fill="var(--h2o)" opacity=".85"/><path d="${path(()=>TAW-RAW)}" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="6 4"/>${T<n1?`<rect x="${fx}" y="${m.t}" width="${x(n1)-fx}" height="${ch}" fill="var(--bg)" opacity=".45"/>`:''}<line x1="${m.l}" x2="${Wd-m.r}" y1="${ry}" y2="${ry}" stroke="var(--mut)"/>${bars}<text x="${m.l}" y="${ry-rain-4}">Rain and watering (bar height up to 1.5 in)</text><line x1="${fx}" x2="${fx}" y1="${m.t}" y2="${ry}" stroke="var(--ink)" stroke-width="2"/><text x="${fx+(fx>Wd-120?-6:6)}" y="${m.t+14}" text-anchor="${fx>Wd-120?'end':'start'}" style="fill:var(--ink);font-weight:600">Today</text>`}
+function renderWx7(R){const{h,z,wb,T}=R,r=wb.filter(o=>o.n>=T&&o.n<T+7&&o.src!=='n');
+ $('#wx7').innerHTML=r.length?`<table><thead><tr><th>Day</th><th>High °F</th><th>Low °F</th><th>Rain in</th><th>Chance</th><th>Wind mph</th><th>Ref. ET in</th><th>Plant use in</th><th>Plan</th></tr></thead><tbody>${r.map(o=>{const pl=o.why==='water'?Math.round(runMin(h,o.net))+' min':o.n===T&&o.I>0?'watered':{freeze:'hold, freeze',rain:'skip, rain',off:'off season',paused:'rain delay',notday:'not a watering day'}[o.why]||'–';return`<tr${o.n===T?' class="now"':''}><td>${o.n===T?'Today':fmtW(o.n)}</td><td>${Math.round(o.tx)}</td><td>${Math.round(o.tn)}</td><td>${f2(o.p)}</td><td>${o.pp==null?'–':o.pp+'%'}</td><td>${o.wd==null?'–':Math.round(o.wd)}</td><td>${f2(o.et)}</td><td>${f2(o.etc)}</td><td>${pl}</td></tr>`}).join('')}</tbody></table>`:'<p class="sub">No forecast available right now.</p>'}
+function renderLists(R){const z=R.z;
+ $('#iList').innerHTML=(z.log||[]).map((e,i)=>({e,i})).sort((a,b)=>a.e.d<b.e.d?1:-1).slice(0,40).map(({e,i})=>`<li><span>${fmtY(d2n(e.d))}: <b>${e.min?Math.round(e.min)+' min, ':''}${f2(e.in)} in</b></span><button type="button" class="lnk" data-rm="${i}">Remove</button></li>`).join('')||'<li><span class="help">Nothing logged yet.</span></li>';
+ $('#cList').innerHTML=(z.chk||[]).map((e,i)=>({e,i})).sort((a,b)=>a.e.d<b.e.d?1:-1).map(({e,i})=>`<li><span>${fmtY(d2n(e.d))}: <b>${Math.round(e.pct)}% full</b></span><button type="button" class="lnk" data-rc="${i}">Remove</button></li>`).join('')||'<li><span class="help">No soil checks. The tank is assumed full on '+fmtY(R.s)+'.</span></li>';
+ if(!$('#iDate').value)$('#iDate').value=n2d(R.T);if(!$('#cDate').value)$('#cDate').value=n2d(R.T);
+ if(!$('#iAmt').value){const m=R.today.why==='water'?runMin(R.h,R.today.net):runMin(R.h,R.h.RAW);$('#iAmt').value=Math.round(m)}}
+function renderMonths(R){const{wb,T,h}=R,mn=monthNormals(W.clim),rows={};wb.filter(o=>o.n<=T).forEach(o=>{const d=D(o.n),k=d.getUTCFullYear()*12+d.getUTCMonth(),r=rows[k]||(rows[k]={k,p:0,et:0,etc:0,eta:0,I:0,Q:0,dp:0,days:0});r.p+=o.p;r.et+=o.et;r.etc+=o.etc;r.eta+=o.eta;r.I+=o.I;r.Q+=o.Q;r.dp+=o.dp;r.days++});
+ const L=Object.values(rows).sort((a,b)=>a.k-b.k),tot=k=>L.reduce((s,r)=>s+r[k],0);
+ $('#moSub').textContent=`Since ${fmtY(R.s)}. Normal rain is the 10-year average for the month. Gallons use this zone's area.`;
+ $('#months').innerHTML=`<table><thead><tr><th>Month</th><th>Rain in</th><th>Normal rain</th><th>Ref. ET in</th><th>Plant need in</th><th>Watered in</th><th>Gallons</th><th>Ran off or drained</th></tr></thead><tbody>${L.map(r=>{const mo=r.k%12,nm=mn?mn[mo]:null;return`<tr><td>${MON[mo]} ${Math.floor(r.k/12)}${r.days<28?' ('+r.days+' days)':''}</td><td>${f2(r.p)}</td><td>${nm?f2(nm.p/25.4):'–'}</td><td>${f2(r.et)}</td><td>${f2(r.etc)}</td><td>${f2(r.I)}</td><td>${h.area?num(r.I*h.area*.6233):'–'}</td><td>${f2(r.Q+r.dp)}</td></tr>`}).join('')}<tr class="now"><td>Total</td><td>${f2(tot('p'))}</td><td></td><td>${f2(tot('et'))}</td><td>${f2(tot('etc'))}</td><td>${f2(tot('I'))}</td><td>${h.area?num(tot('I')*h.area*.6233):'–'}</td><td>${f2(tot('Q')+tot('dp'))}</td></tr></tbody></table>`}
+
+/* ---------- loading ---------- */
+const NOFETCH='Could not reach the weather service, so this shows an estimate from typical weather. Check the internet connection. (Inside the Claude preview, outside lookups are blocked; open the hosted app or the downloaded index.html in Chrome, Edge, Safari or Firefox instead.)';
+async function load(){const z=zone(),P=propOf(z);
+ $('#zsel').innerHTML=ST.props.map(p=>`<optgroup label="${esc(p.name)}">${ST.zones.filter(x=>x.prop===p.id).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('');$('#zsel').value=z.id;
+ if(P.demo){W=demoWx(P);const T=d2n(P.asOf);ST.zones.filter(x=>x.demo&&x.prop===P.id&&!x.logMade).forEach(x=>{x.log=[];const R=run(x,P,W,T,startOf(T));x.log=R.wb.filter(o=>o.n<T&&o.Ip>0&&o.n%5!==0).map(o=>{const m=Math.round(runMin(R.h,o.net));return{d:n2d(o.n),min:m,in:+(m*R.h.pr/60).toFixed(3)}});x.logMade=true});msg('The sample yard uses made-up summer weather so you can see how the dashboard works. Add your own zone with New zone.')}
+ else{const c=LS.get('irrdash-wx-'+P.id);W=c&&c.key===wkey(P)?c:null;
+  if(!W||W.at!==realToday()){msg('Loading weather for '+(P.place||P.loc)+'…');try{W=await fetchWx(P);LS.set('irrdash-wx-'+P.id,W);msg('')}catch(e){if(W)msg('Could not refresh the weather. Showing weather saved on '+fmtY(W.at)+'.','warn');else{const T=realToday(),y=D(T).getUTCFullYear();const cl=synth(P.lat,d2n((y-10)+'-01-01'),d2n((y-1)+'-12-31'),104729);W={demo:true,est:true,at:T,days:{},clim:cl};msg(NOFETCH,'warn')}}}}
+ $('#iAmt').value='';$('#iDate').value='';$('#cDate').value='';render()}
+
+/* ---------- setup form ---------- */
+$('#zSoil').innerHTML=Object.entries(SOILS).map(([k,v])=>`<option value="${k}">${v[0]} (${((v[1]-v[2])*12).toFixed(2)} in per ft)</option>`).join('');
+$('#zPlant').innerHTML=Object.entries(PLANTS).map(([k,v])=>`<option value="${k}">${v[0]} (${v[1]})</option>`).join('');
+$('#zHead').innerHTML=Object.entries(HEADS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+$('#pDays').innerHTML=WD.map((d,i)=>`<label><input type="checkbox" data-day="${i}"> ${d}</label>`).join('');
+const mode=()=>(document.querySelector('input[name=hm]:checked')||{}).value||'easy';
+function showMode(){const m=mode();$$('[data-m]').forEach(el=>{el.hidden=!el.dataset.m.split(' ').includes(m)});const drip=$('#zHead').value==='drip';$('#psBox').hidden=m!=='easy'||!drip;$('#zCountL').textContent=drip?'Number of plants on this zone':'Number of heads on this zone';$('#aDiaBox').hidden=$('#aUnit').value!=='ml';summary()}
+function propFields(){const v=$('#pSel').value,p=ST.props.find(x=>x.id===v);const isNew=v==='new';$('#pName').value=p&&!isNew?p.name:'';$('#pLoc').value=p&&!isNew?p.loc:'';const d=p&&!isNew?p.days||ALLD:ALLD;$$('#pDays input').forEach(i=>{i.checked=!!d[+i.dataset.day]});$('#pOn').value=p&&!isNew&&p.on?p.on:'';$('#pOff').value=p&&!isNew&&p.off?p.off:''}
+function auditCalc(){const v=$('#aVals').value.split(/[\s,;]+/).map(Number).filter(x=>x>0),min=+$('#aMin').value;if(v.length<4||!(min>0))return null;
+ let dep=v;if($('#aUnit').value==='ml'){const d=+$('#aDia').value;if(!(d>0))return null;const A=Math.PI*d*d/4;dep=v.map(x=>x/16.387/A)}
+ const s=dep.slice().sort((a,b)=>a-b),q=Math.max(1,Math.round(s.length/4)),avg=s.reduce((a,b)=>a+b,0)/s.length,lq=s.slice(0,q).reduce((a,b)=>a+b,0)/q;return{pr:avg*60/min,du:lq/avg,n:s.length}}
+function formZone(){const o={plant:$('#zPlant').value,micro:+$('#zMicro').value,soil:$('#zSoil').value,slope:+$('#zSlope').value,compact:$('#zCompact').checked,depth:+$('#zDepth').value||PLANTS[$('#zPlant').value][2],mad:+$('#zMad').value,mode:mode(),head:$('#zHead').value,count:+$('#zCount').value||1,psize:+$('#zPsize').value,area:+$('#zArea').value||null,flow:+$('#zFlow').value||null,runoff:+$('#zRunoff').value||null,pr:null,du:null};
+ if(o.mode==='audit'){const a=auditCalc();if(a){o.pr=+a.pr.toFixed(3);o.du=+clamp(a.du,.2,1).toFixed(2)}else{const old=ST.zones.find(x=>x.id===editing);if(old&&old.mode==='audit'){o.pr=old.pr;o.du=old.du}}}return o}
+function summary(){const o=formZone(),h=hyd(o);const a=o.mode==='audit'?auditCalc():null;
+ $('#aOut').textContent=a?`${a.n} cans: net rate ${f2(a.pr)} in/hr, DU ${a.du.toFixed(2)} (${a.du>=.75?'excellent':a.du>=.65?'very good':a.du>=.55?'good':a.du>=.5?'fair':'poor'} for spray; rotors rate about 0.1 higher).`:'Enter at least 4 readings and the minutes run.';
+ if(o.mode==='audit'&&!(o.pr>0)){$('#zSum').textContent='Enter catch-can readings to see this zone\'s numbers.';return}
+ const m=runMin(h,h.RAW),c=cycles(h,o,m);
+ $('#zSum').innerHTML=`<b>This zone:</b> ${h.area?num(h.area)+' sq ft, ':''}${h.flow?h.flow.toFixed(1)+' GPM, ':''}rate ${f2(h.pr)} in/hr, DU ${h.du.toFixed(2)}. Root zone holds ${f2(h.TAW)} in; water when ${f2(h.RAW)} in is used. A full refill is about <b>${Math.round(m)} minutes</b>${c.n>1?` in ${c.n} cycles of ${c.each}`:''}.`}
+function openSetup(z){editing=z?z.id:null;$('#setup').hidden=false;$('#setupH').textContent=z?'Edit '+z.name:'New zone';$('#zErr').textContent='';$('#bDel').hidden=!z;$('#bDel').textContent='Delete zone';
+ const cur=zone();$('#pSel').innerHTML=ST.props.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')+'<option value="new">+ New property</option>';
+ $('#pSel').value=z?z.prop:(cur&&!propOf(cur).demo?cur.prop:'new');propFields();
+ const v=z||{name:'',plant:'cturf',micro:1,soil:'siloam',slope:0,compact:false,depth:6,mad:50,mode:'easy',head:'spray',count:8,psize:25,area:'',flow:'',runoff:''};
+ $('#zName').value=v.name;$('#zPlant').value=v.plant;$('#zMicro').value=String(v.micro);$('#zSoil').value=v.soil;$('#zSlope').value=String(v.slope);$('#zCompact').checked=!!v.compact;$('#zDepth').value=v.depth;$('#zMad').value=String(v.mad);
+ $$('input[name=hm]').forEach(r=>{r.checked=r.value===v.mode});$('#zHead').value=v.head;$('#zCount').value=v.count;$('#zPsize').value=String(v.psize);$('#zArea').value=v.area||'';$('#zFlow').value=v.flow||'';$('#zRunoff').value=v.runoff||'';$('#aVals').value='';
+ if(v.mode==='audit'&&v.pr)$('#aOut').textContent=`Saved test: rate ${f2(v.pr)} in/hr, DU ${(+v.du).toFixed(2)}. Enter new readings to replace it.`;
+ showMode();$('#setup').scrollIntoView({behavior:'smooth'});$('#zName').focus({preventScroll:true})}
+$('#pSel').onchange=propFields;
+$('#zPlant').onchange=()=>{$('#zDepth').value=PLANTS[$('#zPlant').value][2];summary()};
+['#zHead','#aUnit'].forEach(s=>$(s).addEventListener('change',showMode));$$('input[name=hm]').forEach(r=>r.addEventListener('change',showMode));
+$('#zf').addEventListener('input',e=>{if(!['pName','pLoc','zName'].includes(e.target.id))summary()});
+$('#bMeter').onclick=()=>{const a=+$('#mA').value,b=+$('#mB').value,u=+$('#mU').value,t=+$('#mT').value;if(!(b>a)||!(t>0)){$('#mOut').textContent='Enter both readings (second larger than first) and the minutes run.';return}const g=(b-a)*u/t;$('#zFlow').value=g.toFixed(1);$('#mOut').textContent=`${f2((b-a)*u)} gallons in ${t} minutes = ${g.toFixed(1)} GPM. Filled in above.`;summary()};
+$('#bNew').onclick=()=>openSetup(null);$('#bEdit').onclick=()=>openSetup(zone());$('#bCancel').onclick=()=>{$('#setup').hidden=true};
+$('#bDel').onclick=e=>{if(e.target.textContent!=='Tap again to delete'){e.target.textContent='Tap again to delete';return}const z=ST.zones.find(x=>x.id===editing);ST.zones=ST.zones.filter(x=>x.id!==editing);
+ if(z&&!ST.zones.some(x=>x.prop===z.prop)){ST.props=ST.props.filter(p=>p.id!==z.prop);LS.del('irrdash-wx-'+z.prop)}
+ if(!ST.zones.length)ST=clone(DEMO);ST.active=ST.zones[0].id;save();$('#setup').hidden=true;load()};
+$('#zf').onsubmit=async e=>{e.preventDefault();const err=$('#zErr'),name=$('#zName').value.trim(),pv=$('#pSel').value,pname=$('#pName').value.trim(),ploc=$('#pLoc').value.trim();
+ if(!name||!pname||!ploc){err.textContent='Please fill in the zone name, property name and location.';return}
+ const o=formZone();if(o.mode==='adv'&&!(o.area>0&&o.flow>0)){err.textContent='Enter the zone area and flow, or pick Count the heads.';return}
+ if(o.mode==='audit'&&!(o.pr>0)){err.textContent='Enter at least 4 catch-can readings and the minutes run.';return}
+ let P=pv==='new'?null:ST.props.find(p=>p.id===pv);if(P&&P.demo&&pv!=='new'){P=null}
+ let g=P&&P.loc===ploc?{lat:P.lat,lon:P.lon,place:P.place}:null;
+ if(!g){err.textContent='Looking up location…';try{g=await geocode(ploc)}catch(x){err.textContent='Could not find that location. Try a 5-digit ZIP, or type latitude, longitude such as 38.88, -99.33. (Inside the Claude preview, lookups are blocked; only latitude, longitude works there.)';return}}
+ const days=$$('#pDays input').map(i=>i.checked);if(!days.some(Boolean)){err.textContent='Tick at least one watering day.';return}
+ if(!P){P={id:'p'+Date.now().toString(36),pause:null};ST.props.push(P)}
+ const moved=P.loc!==ploc;Object.assign(P,{name:pname,loc:ploc,days,on:$('#pOn').value||'',off:$('#pOff').value||'',demo:false},g);if(moved)LS.del('irrdash-wx-'+P.id);
+ const old=ST.zones.find(x=>x.id===editing&&!x.demo);const nz=Object.assign(old||{id:'z'+Date.now().toString(36),log:[],chk:[]},o,{name,prop:P.id,demo:false});
+ if(!old)ST.zones.push(nz);
+ const demoLeft=ST.zones.filter(z=>z.demo);if(demoLeft.length&&ST.zones.some(z=>!z.demo)){ST.zones=ST.zones.filter(z=>!z.demo);ST.props=ST.props.filter(p=>!p.demo)}
+ ST.props=ST.props.filter(p=>ST.zones.some(z=>z.prop===p.id));
+ ST.active=nz.id;save();err.textContent='';$('#setup').hidden=true;load()};
+
+/* ---------- other controls ---------- */
+$('#zsel').onchange=e=>{const a=propOf(zone()).id;ST.active=e.target.value;save();$('#iDate').value='';$('#cDate').value='';if(propOf(zone()).id!==a)load();else{$('#iAmt').value='';render()}};
+$('#zgrid').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;ST.active=b.dataset.z;save();$('#zsel').value=ST.active;$('#iAmt').value='';render();window.scrollTo({top:0,behavior:'smooth'})};
+$('#delay').onclick=e=>{const b=e.target.closest('[data-delay]');if(!b)return;const P=propOf(zone()),k=+b.dataset.delay,T=P.demo?d2n(P.asOf):realToday();P.pause=k?n2d(T+k-1):null;save();render()};
+$('#bAddI').onclick=()=>{const z=zone(),d=$('#iDate').value,a=+$('#iAmt').value,u=$('#iUnit').value;if(!d||!(a>0))return;const h=hyd(z);const e=u==='min'?{d,min:a,in:+(a*h.pr/60).toFixed(3)}:{d,in:a};(z.log=z.log||[]).push(e);save();render()};
+$('#iList').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;zone().log.splice(+b.dataset.rm,1);save();render()};
+$('#cFeel').onchange=()=>{$('#cVwcBox').hidden=$('#cFeel').value!=='m'};
+$('#bChk').onclick=()=>{const z=zone(),d=$('#cDate').value;if(!d)return;let pct;if($('#cFeel').value==='m'){const S=SOILS[z.soil]||SOILS.loam,v=+$('#cVwc').value/100;if(!(v>0))return;pct=clamp((v-S[2])/(S[1]-S[2])*100,0,100)}else pct=+$('#cFeel').value;(z.chk=z.chk||[]).push({d,pct});save();render()};
+$('#cList').onclick=e=>{const b=e.target.closest('[data-rc]');if(!b)return;zone().chk.splice(+b.dataset.rc,1);save();render()};
+$('#vShort').onclick=()=>{view='short';$('#vShort').setAttribute('aria-pressed','true');$('#vLong').setAttribute('aria-pressed','false');renderWater()};
+$('#vLong').onclick=()=>{view='long';$('#vLong').setAttribute('aria-pressed','true');$('#vShort').setAttribute('aria-pressed','false');renderWater()};
+$('#bExp').onclick=()=>{const b=new Blob([JSON.stringify({app:'irrigation-dashboard',v:1,props:ST.props,zones:ST.zones},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='irrigation-backup-'+n2d(realToday())+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+$('#fImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.props)||!Array.isArray(j.zones)||!j.zones.length)throw 0;
+ const okP=j.props.filter(p=>p&&typeof p.id==='string'&&typeof p.lat==='number'&&typeof p.lon==='number'),okZ=j.zones.filter(z=>z&&typeof z.id==='string'&&okP.some(p=>p.id===z.prop));if(!okZ.length)throw 0;
+ ST={props:okP,zones:okZ,active:okZ[0].id};save();$('#impOut').textContent=`Loaded ${okZ.length} zone(s) at ${okP.length} property(ies).`;load()}catch(x){$('#impOut').textContent='That file is not an Irrigation Dashboard backup.'}e.target.value=''};
+$('#refs').innerHTML=SK.map(k=>`<li>${esc(SRC[k])}</li>`).join('');
+const ro=new ResizeObserver(()=>renderWater());ro.observe($('#wfig'));
+load();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
