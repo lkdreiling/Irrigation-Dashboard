@@ -13,7 +13,7 @@ Everything the web app (`index.html`, v0.41+) calculates, where each number come
 * **Costello & Jones (2014).** WUCOLS IV. Plant factors (cool-season turf 0.8, warm-season 0.6; high 0.7–0.9, moderate 0.4–0.6, low 0.1–0.3).
 * **Costello, Matheny, Clark & Jones (2000).** Landscape Coefficient Method and WUCOLS III. KL = species × density × microclimate (microclimate 0.5–0.9 low, 1.0 average, 1.1–1.4 high).
 * **U.S. EPA WaterSense (2014).** Water Budget Approach v1.02. KL ranges, gallons = inches × sq ft × 0.6233.
-* **Saxton & Rawls (2006)**, SSSAJ 70:1569-1578. Field capacity and wilting point by texture class (the same table the Streamlit app used since v0.39).
+* **Saxton & Rawls (2006)**, SSSAJ 70:1569-1578. Field capacity and wilting point by texture class, Table 3 (2.5% organic matter). v0.41.1 switched to the published Table 3 values; the Streamlit app and v0.41.0 carried hand-adjusted numbers labelled as Saxton & Rawls, which held 15 to 35% less water in loam, silt loam, silt and the clays.
 * **Rawls, Brakensiek & Saxton (1982)**, Trans. ASAE 25:1316-1320, and **USDA SCS (1986) TR-55**. Hydrologic soil group by texture (App. A) and curve numbers for open space/lawns (Table 2-2a: good A39 B61 C74 D80; fair A49 B69 C79 D84).
 * **Hunter Industries, "Scheduling Irrigation" technical note.** Maximum precipitation rates by soil and slope (covered / bare), in/hr:
 
@@ -38,7 +38,7 @@ Everything the web app (`index.html`, v0.41+) calculates, where each number come
 1. **Tank size.** TAW (in) = (FC − PWP) × 12 × root depth (in) ÷ 12. RAW = TAW × chosen depletion (30–60%, default 50%).
 2. **Daily balance** from March 1 (tank assumed full): Dr = Dr − (rain − runoff) − irrigation + ETc × Ks, kept between 0 and TAW; water above full is counted as drainage. A soil check sets Dr = TAW × (1 − % full).
 3. **ETc** = ET₀ × plant factor × sun/heat factor (0.8 shade, 0.9 part shade, 1.0 sun, 1.2 hot spot).
-4. **Sprinkler rate.** Head count: area = heads × radius² × 0.5, flow = heads × GPM × 0.5 (0.5 = the average head counted as a half circle; Claude's assumption, which changes area and gallons only), PR = 96.25 × GPM ÷ area. Drip: plants × footprint, 0.6 GPH per sq ft. Area and flow: PR = 96.25 × GPM ÷ area. Catch-can: PR = average depth × 60 ÷ minutes; mL converted with 1 in³ = 16.387 mL over the can opening.
+4. **Sprinkler rate.** Typical heads: fixed spray 2.4 GPM full-circle at 12 ft (1.6 in/hr; matches Rain Bird 12F/12-VAN and Hunter 12A at square spacing), rotary nozzles 2.52 GPM at 21.6 ft (0.52 in/hr), rotors 6.7 GPM at 37 ft (0.47 in/hr). v0.41.0 used a spray average of 2.8 GPM at 10.5 ft (2.4 in/hr), which cut spray run times by about a third. Head count: area = heads × radius² × 0.5, flow = heads × GPM × 0.5 (0.5 = the average head counted as a half circle; Claude's assumption, which changes area and gallons only), PR = 96.25 × GPM ÷ area. Drip: plants × footprint, 0.6 GPH per sq ft. Area and flow: PR = 96.25 × GPM ÷ area. Catch-can: PR = average depth × 60 ÷ minutes; mL converted with 1 in³ = 16.387 mL over the can opening.
 5. **Typical DU without a test:** spray 0.55 and rotor 0.65 (Mecham "good"); rotary nozzles 0.65 (Claude's estimate, treated like rotors); drip 0.80 (Claude's estimate).
 6. **Run time** = net need ÷ PR × 60 × SM. Applied water credited to the tank = minutes × PR ÷ 60 (the average depth; the extra over the average drains).
 7. **Cycles** = ceil(PR ÷ max soil rate), or ceil(run time ÷ your minutes-to-runoff), at most 6 and no shorter than about 4 minutes each. Soak 30–60 minutes between starts (IA BMP worked example uses 30–40).
@@ -50,3 +50,7 @@ Everything the web app (`index.html`, v0.41+) calculates, where each number come
 * Rotary-nozzle and drip DU defaults, the half-circle head factor, the sandy clay loam intake row, the 34 °F hold-off, and the March 1 full-tank start are Claude's choices, flagged in the app's assumptions list.
 * Plant factors are year-round values; no monthly turf coefficients yet (TODO 31).
 * Kirkham chapter citations need page numbers from the owner's copy (TODO 30).
+
+## Audit log
+
+* **Dec 2026 (v0.41.1):** Checked PR = 96.25 × GPM ÷ area, SM = 1 ÷ (0.4 + 0.6 × DU), run time, Ks, curve-number runoff, Hunter intake table, Mecham DU ratings, WUCOLS factors, gallons = in × sq ft × 0.6233 and the Hargreaves fallback: all matched their sources. Fixed the soil table (now Saxton & Rawls Table 3) and the fixed-spray default (1.6 in/hr, not 2.4).

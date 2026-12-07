@@ -271,7 +271,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
   <details><summary>Assumptions to know</summary>
     <ul class="refs">
       <li>The tank is assumed full on March 1 after winter. If that is wrong for your yard, use Check the soil and the tank resets.</li>
-      <li>Soil is one texture through the root zone. Field capacity and wilting point are texture-class averages (Saxton and Rawls, 2006); a soil test or a probe is better.</li>
+      <li>Soil is one texture through the root zone. Field capacity and wilting point are texture-class values at 2.5% organic matter (Saxton and Rawls, 2006, Table 3); a soil test or a probe is better.</li>
       <li>Head counts use catalog averages for that head type (Rain Bird, Hunter, Toro and Orbit residential lines), spaced head to head, with the average head counted as a half circle (corners are quarter circles, edges half circles). This sets area and gallons; the sprinkler rate does not depend on it. A catch-can test replaces these with your zone's real numbers.</li>
       <li>Typical DU without a test: fixed spray 0.55 and rotors 0.65 ("good" in Mecham, 2004), rotary nozzles 0.65, drip 0.80 (an estimate; drip is not measured with catch cans).</li>
       <li>Maximum soil intake rates come from the widely used maximum precipitation rate table by soil and slope for covered ground (Hunter Industries). Sandy clay loam uses the "silt loam over compact subsoil" row, an estimate.</li>
@@ -285,7 +285,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
     <div class="row"><button type="button" class="sec" id="bExp">Download backup</button><label class="sec" for="fImp" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;cursor:pointer">Load a backup</label><input id="fImp" type="file" accept=".json,application/json" hidden></div>
     <p class="help" id="impOut"></p>
   </details>
-  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/field-book/" target="_blank" rel="noopener">Crop &amp; Water Field Book</a>. Irrigation Dashboard v0.41.0</p>
+  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/field-book/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.41.1</p>
 </div></section>
 </main>
 
@@ -325,13 +325,13 @@ tr55:'USDA Soil Conservation Service (1986). Urban Hydrology for Small Watershed
 hunt:'Hunter Industries. Scheduling Irrigation (technical note): maximum precipitation rates by soil texture and slope; precipitation rate = 96.25 × GPM ÷ (head spacing × row spacing).',
 feel:'USDA Natural Resources Conservation Service (1997). Estimating soil moisture by feel and appearance. National Engineering Handbook Part 652, Irrigation Guide (210-vi-NEH).',
 csu:'Klett, J.E., Cox, R. Fall and Winter Watering. Colorado State University Extension Fact Sheet 7.211. (Water only when air and soil are above 40 °F with no snow cover, at midday, about once or twice a month in dry spells.)',
-heads:'Rain Bird, Hunter, Toro and Orbit residential spray, rotor, rotary nozzle and drip catalogs (compiled in this repository, irrigation_head_specs/). Catalog averages: fixed spray 10.5 ft radius at about 2.4 in/hr; rotary nozzles 21.6 ft at 0.52 in/hr; rotors 37 ft at 0.47 in/hr.',
+heads:'Rain Bird, Hunter, Toro and Orbit residential spray, rotor, rotary nozzle and drip catalogs (compiled in this repository, irrigation_head_specs/). Typical values: fixed spray 12 ft radius at about 1.6 in/hr (Rain Bird 12F/12-VAN and Hunter 12A run 1.58 to 1.74 in/hr at square spacing; averaging every nozzle size, as v0.41.0 did, gave an unrealistic 2.4 in/hr); rotary nozzles 21.6 ft at 0.52 in/hr; rotors 37 ft at 0.47 in/hr.',
 om:'Open-Meteo: ERA5 reanalysis (Hersbach et al., 2020, Quarterly Journal of the Royal Meteorological Society 146:1999-2049) for past weather, weather-model forecasts and ensemble rain chance for 16 days, and FAO-56 Penman-Monteith reference evapotranspiration.'
 };
 const SK=Object.keys(SRC);
 
-/* soils: name, field capacity, wilting point (m3/m3, Saxton and Rawls 2006 class values as used since v0.39), hydrologic group (TR-55 App. A), intake class */
-const SOILS={sand:['Sand',.07,.03,'A','cs'],lsand:['Loamy sand',.11,.05,'A','cs'],sloam:['Sandy loam',.18,.08,'A','sl'],loam:['Loam',.25,.12,'B','si'],siloam:['Silt loam',.29,.13,'B','si'],silt:['Silt',.30,.12,'B','si'],scl:['Sandy clay loam',.27,.17,'C','sic'],cloam:['Clay loam',.32,.20,'D','cl'],sicl:['Silty clay loam',.36,.21,'D','cl'],sc:['Sandy clay',.34,.24,'D','cl'],sic:['Silty clay',.38,.26,'D','cl'],clay:['Clay',.40,.28,'D','cl']};
+/* soils: name, field capacity, wilting point (m3/m3, Saxton and Rawls 2006 Table 3, 2.5% organic matter; v0.41.0 and the Streamlit app had hand-adjusted values), hydrologic group (TR-55 App. A), intake class */
+const SOILS={sand:['Sand',.10,.05,'A','cs'],lsand:['Loamy sand',.12,.05,'A','cs'],sloam:['Sandy loam',.18,.08,'A','sl'],loam:['Loam',.28,.14,'B','si'],siloam:['Silt loam',.31,.11,'B','si'],silt:['Silt',.30,.06,'B','si'],scl:['Sandy clay loam',.27,.17,'C','sic'],cloam:['Clay loam',.36,.22,'D','cl'],sicl:['Silty clay loam',.38,.22,'D','cl'],sc:['Sandy clay',.36,.25,'D','cl'],sic:['Silty clay',.41,.27,'D','cl'],clay:['Clay',.42,.30,'D','cl']};
 /* maximum precipitation rate, in/hr, [covered ground by slope class 0-5,5-8,8-12,12+], [bare]  (Hunter Industries table) */
 const MAXPR={cs:[[2,2,1.5,1],[2,1.5,1,.5]],csc:[[1.75,1.25,1,.75],[1.5,1,.75,.4]],sl:[[1.75,1.25,1,.75],[1,.8,.6,.4]],slc:[[1.25,1,.75,.5],[.75,.5,.4,.3]],si:[[1,.8,.6,.4],[.5,.4,.3,.2]],sic:[[.6,.5,.4,.3],[.3,.25,.15,.1]],cl:[[.2,.15,.12,.1],[.15,.1,.08,.06]]};
 const COMPACT={cs:'csc',sl:'slc',si:'sic'};
@@ -339,7 +339,7 @@ const CN={good:{A:39,B:61,C:74,D:80},fair:{A:49,B:69,C:79,D:84}};
 /* plants: name, plant factor, default root depth (in), bare soil between plants */
 const PLANTS={cturf:['Cool-season lawn (bluegrass, fescue, ryegrass)',.8,6,0],wturf:['Warm-season lawn (bermuda, zoysia, buffalograss)',.6,6,0],shrub:['Shrubs and perennials, average water',.5,12,0],low:['Native or low-water plants',.3,12,0],ground:['Groundcover',.6,8,0],tree:['Established trees',.55,18,0],annual:['Annual flower bed',.8,6,1],veg:['Vegetable garden',1,12,1]};
 /* heads: name, gpm per head, radius ft (spaced head to head), typical DU */
-const HEADS={spray:['Fixed spray heads',2.8,10.5,.55],rotary:['Rotary nozzles (MP Rotator, R-VAN, Precision Rotating)',2.52,21.6,.65],rotor:['Rotors (gear-driven, long throw)',6.7,37,.65],drip:['Drip line or emitters',0,0,.8]};
+const HEADS={spray:['Fixed spray heads',2.4,12,.55],rotary:['Rotary nozzles (MP Rotator, R-VAN, Precision Rotating)',2.52,21.6,.65],rotor:['Rotors (gear-driven, long throw)',6.7,37,.65],drip:['Drip line or emitters',0,0,.8]};
 const DRIP_GPH_SQFT=.6,ARC=.5; /* average head on a home zone counted as a half circle (corners are quarters, edges halves) */
 
 /* ---------- storage ---------- */
