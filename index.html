@@ -281,11 +281,11 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
   </details>
   <details open><summary>Sources</summary><ol class="refs" id="refs"></ol></details>
   <details><summary>Backup and move to another device</summary>
-    <p class="sub">Your zones and logs are saved only in this browser. Download a backup file to keep them safe or to load them on another phone or computer.</p>
+    <p class="sub">Your zones and logs are saved only in this browser. Download a backup file to keep them safe or to load them on another phone or computer. Loading a backup replaces the zones saved in this browser, so download one first if you want to keep them.</p>
     <div class="row"><button type="button" class="sec" id="bExp">Download backup</button><label class="sec" for="fImp" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;cursor:pointer">Load a backup</label><input id="fImp" type="file" accept=".json,application/json" hidden></div>
     <p class="help" id="impOut"></p>
   </details>
-  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/field-book/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.41.1</p>
+  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.41.2</p>
 </div></section>
 </main>
 
@@ -584,7 +584,7 @@ $('#zf').onsubmit=async e=>{e.preventDefault();const err=$('#zErr'),name=$('#zNa
 $('#zsel').onchange=e=>{const a=propOf(zone()).id;ST.active=e.target.value;save();$('#iDate').value='';$('#cDate').value='';if(propOf(zone()).id!==a)load();else{$('#iAmt').value='';render()}};
 $('#zgrid').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;ST.active=b.dataset.z;save();$('#zsel').value=ST.active;$('#iAmt').value='';render();window.scrollTo({top:0,behavior:'smooth'})};
 $('#delay').onclick=e=>{const b=e.target.closest('[data-delay]');if(!b)return;const P=propOf(zone()),k=+b.dataset.delay,T=P.demo?d2n(P.asOf):realToday();P.pause=k?n2d(T+k-1):null;save();render()};
-$('#bAddI').onclick=()=>{const z=zone(),d=$('#iDate').value,a=+$('#iAmt').value,u=$('#iUnit').value;if(!d||!(a>0))return;const h=hyd(z);const e=u==='min'?{d,min:a,in:+(a*h.pr/60).toFixed(3)}:{d,in:a};(z.log=z.log||[]).push(e);save();render()};
+$('#bAddI').onclick=()=>{const z=zone(),d=$('#iDate').value,a=+$('#iAmt').value,u=$('#iUnit').value;if(!d||!(a>0))return;const lim=u==='min'?600:6;if(a>lim){const el=$('#iAmt');el.setCustomValidity(u==='min'?'One entry can be up to 600 minutes.':'One entry can be up to 6 inches.');el.reportValidity();el.oninput=()=>el.setCustomValidity('');return}const h=hyd(z);const e=u==='min'?{d,min:a,in:+(a*h.pr/60).toFixed(3)}:{d,in:a};(z.log=z.log||[]).push(e);save();render()};
 $('#iList').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;zone().log.splice(+b.dataset.rm,1);save();render()};
 $('#cFeel').onchange=()=>{$('#cVwcBox').hidden=$('#cFeel').value!=='m'};
 $('#bChk').onclick=()=>{const z=zone(),d=$('#cDate').value;if(!d)return;let pct;if($('#cFeel').value==='m'){const S=SOILS[z.soil]||SOILS.loam,v=+$('#cVwc').value/100;if(!(v>0))return;pct=clamp((v-S[2])/(S[1]-S[2])*100,0,100)}else pct=+$('#cFeel').value;(z.chk=z.chk||[]).push({d,pct});save();render()};
