@@ -1,7 +1,7 @@
 # CLAUDE Working Notes
 
 ## Project Goal
-A zone-by-zone landscape irrigation scheduler for homeowners and grounds keepers: whether to water today, the minutes to set on the controller, cycle and soak, and a 16-day plan, from soil texture, plants, sprinklers and local weather. Grounded in Irrigation Association resources (BMP Appendix C, Landscape Irrigation Auditor), extension and peer-reviewed work, and Kirkham, *Principles of Soil and Plant Water Relations*, 3rd ed. (2023). The owner does not code; Claude owns the design and build. Sister app: Crop Dashboard (github.com/lkdreiling/field-book), same architecture and look.
+A zone-by-zone landscape irrigation scheduler for homeowners and grounds keepers: whether to water today, the minutes to set on the controller, cycle and soak, and a 16-day plan, from soil texture, plants, sprinklers and local weather. Grounded in Irrigation Association resources (BMP Appendix C, Landscape Irrigation Auditor), extension and peer-reviewed work, and Kirkham, *Principles of Soil and Plant Water Relations*, 3rd ed. (2023). The owner does not code; Claude owns the design and build. Sister app: Crop Dashboard (github.com/lkdreiling/Crop-Dashboard), same architecture and look.
 
 ## Current Workspace (web app, v0.41+)
 - Whole app: `index.html` (one file: HTML, CSS, JavaScript; no build step, no libraries).
@@ -30,7 +30,7 @@ A zone-by-zone landscape irrigation scheduler for homeowners and grounds keepers
 - `vMAJOR.MIDDLE.MINOR`. The version string lives in two places, bump together: `README.md` title and the footer line in `index.html` ("Irrigation Dashboard vX.Y.Z"). The legacy `et_dashboard.py` footer stays at its last Streamlit version.
 - When `index.html` changes in a way that matters offline, also bump the cache name `irrdash-vN` in `sw.js`.
 - `MAJOR` is bumped by the owner by hand; `MIDDLE` = version branch (`v0.41`); `MINOR` = patches within the branch.
-- **Shipped** on `main`: web app **v0.41.0** (PR #15, Dec 2026). **In development:** branch `claude/project-thread-8279wr`, **v0.41.1** (accuracy audit: soil table, spray default).
+- **Shipped** on `main`: web app **v0.41.1** (PR #16, Dec 2026). **In development:** branch `claude/project-thread-fl8twi`, **v0.41.2** (UI test fixes: Crop Dashboard link, log limits, backup note).
 - When bumping, update only the two live declarations plus this line; leave historical mentions alone.
 
 ## Git / Push Workflow
