@@ -21,7 +21,9 @@ A zone-by-zone landscape irrigation scheduler for homeowners and grounds keepers
 2. **Hydraulics (`hyd()`):** soil FC/PWP (Saxton & Rawls classes, same as the Streamlit app), plant factor × microclimate, sprinkler PR from head count (catalog averages × 0.5 half-circle factor), area/flow, or catch-can test; DU → scheduling multiplier 1/(0.4+0.6 DU); max intake rate from Hunter's soil/slope table.
 3. **Model (`run()`):** FAO-56 daily depletion from Mar 1 with TR-55 lawn curve-number runoff and Ks stress; soil checks reset the tank. Planner for today..+16: water on allowed in-season days when Dr + ETc × gap ≥ RAW, hold for forecast low ≤ 34 °F, skip if ≥50%-chance rain in 2 days covers it, respect rain delay.
 4. **Day slider (`viewN`):** sticky "Viewing" bar, Mar 1 (`startOf`) to Dec 31 or the forecast end. `run(z,P,Wx,T,pf,E)`: `T` = viewed day, `pf` = real today (plan starts there, so past days show only logged water and future days assume the plan is followed), `E` = end of the run. Past days get a "what happened" verdict; today's view must match the no-slider output.
-5. **UI:** verdict + figures + tank, 16-day plan strip, all-zone cards, water-balance SVG (6 weeks / year), 7-day table, log, soil check, monthly table, methods, sources, backup.
+5. **Own readings (v0.6.0):** `P.obs` (per property, `YYYY-MM-DD` → `{p,tx,tn,et}` in inches/°F) from the "Your rain gauge and weather station" form or a readings CSV (`parseReadings`/`mergeReadings`). In `run()` they replace Open-Meteo rain/temps/ET on that day (only days ≤ the weather date); `own:2` marks gauge rain (• in the 7-day table). CSV rows with `zone,soil_vwc` become soil checks with `src:'sensor'`. Served over plain http (a Raspberry Pi), the page HEAD-checks `readings.csv` and, if the property has `P.pi`, pulls it on every load.
+6. **Raspberry Pi station (`pi/`):** `station.py` (stdlib only; gpiozero optional) logs a tipping-bucket gauge, a DS18B20, and Ecowitt "Customized" / Weather Underground-format uploads into `pi/data/days.json`, and serves the dashboard files plus `/readings.csv` on port 8080. Setup guide for owners in `pi/README.md`. Browsers block an https page from fetching a plain http LAN address, so the hosted app uses file import instead.
+7. **UI:** verdict + figures + tank, 16-day plan strip, all-zone cards, water-balance SVG (6 weeks / year), 7-day table, log, soil check, monthly table, methods, sources, backup.
 
 ## Runtime Notes
 - Plain words, imperial units, every number explained. Values from APIs and user text are inserted escaped, never as raw HTML.
@@ -32,6 +34,7 @@ A zone-by-zone landscape irrigation scheduler for homeowners and grounds keepers
 - When `index.html` changes in a way that matters offline, also bump the cache name `irrdash-vN` in `sw.js`.
 - `MAJOR` is bumped by the owner by hand; `MIDDLE` = version branch (`v0.41`); `MINOR` = patches within the branch.
 - **Shipped** on `main`: web app **v0.5.0** (PR #19, Dec 2026): "Viewing" day slider, like Crop/Turf Dashboard. The owner jumped the version from 0.41.x to 0.5.0 because the web app replaced the Streamlit 0.4x line; new work goes on a new branch as v0.5.1 or v0.6.0.
+- **In development:** v0.6.0 (own rain gauge readings, readings-file import, Raspberry Pi station in `pi/`) on branch `claude/project-thread-2gd8oz`.
 - When bumping, update only the two live declarations plus this line; leave historical mentions alone.
 
 ## Git / Push Workflow

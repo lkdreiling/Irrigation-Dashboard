@@ -266,13 +266,26 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
   </div>
 </div></section>
 
-<section class="band alt"><div class="wrap">
+<section class="band alt" id="gauge"><div class="wrap">
+  <h2>Your rain gauge and weather station</h2>
+  <p class="sub">Rain is the least certain number a weather service gives, because summer storms are small and the nearest grid point can miss them. A reading from your own gauge replaces the weather service for that day, for every zone at this property. High and low are optional.</p>
+  <div class="row"><div><label for="gDate">Date</label><input id="gDate" type="date"></div><div><label for="gRain">Rain, inches</label><input id="gRain" type="number" min="0" max="15" step="0.01" style="width:6em"></div><div><label for="gHi">High °F</label><input id="gHi" type="number" min="-60" max="130" step="1" style="width:5em"></div><div><label for="gLo">Low °F</label><input id="gLo" type="number" min="-60" max="130" step="1" style="width:5em"></div><button type="button" id="bGauge">Add</button></div>
+  <p class="help" id="gOut"></p>
+  <ul class="list" id="gList"></ul>
+  <div class="row" style="margin-top:14px"><label class="sec" for="fRd" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;cursor:pointer">Load a readings file</label><input id="fRd" type="file" accept=".csv,.txt,text/csv" hidden><button type="button" class="sec" id="bTpl">Download a blank file</button></div>
+  <p class="help" id="piBox" hidden><label style="display:inline-flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="piUse"> Pull readings from this Raspberry Pi for this property each time the page opens</label></p>
+  <details><summary>Connect a Raspberry Pi or a home weather station</summary>
+    <p class="sub">A readings file is a spreadsheet saved as CSV with one row per day: <code>date,rain_in,tmax_f,tmin_f</code> (optional <code>et0_in</code>; metric <code>rain_mm,tmax_c,tmin_c,et0_mm</code> also work). Rows with <code>zone,soil_vwc</code> (soil moisture, % by volume) add a soil check to the zone with that name. A Raspberry Pi running the free station program in this app's GitHub folder <code>pi/</code> keeps that file for you from a rain gauge, a thermometer, or an Ecowitt or Ambient Weather station on your home Wi-Fi, and serves this dashboard on your home network so the readings load by themselves. Setup steps: <a href="https://github.com/lkdreiling/Irrigation-Dashboard/tree/main/pi" target="_blank" rel="noopener">pi/README.md</a>.</p>
+  </details>
+</div></section>
+
+<section class="band"><div class="wrap">
   <h2>This year by month</h2>
   <p class="sub" id="moSub"></p>
   <div class="scroll" id="months"></div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band alt"><div class="wrap">
   <h2>How the numbers are made</h2>
   <div class="cols">
     <p><b>Soil water tank.</b> The root zone is treated as a tank (FAO-56 water balance, Allen et al., 1998). Its size is the water your soil holds between field capacity and the wilting point (Saxton and Rawls, 2006; Kirkham, 2023, ch. 4 and 10) times the root depth. The red line is where to water: once the share you chose (normally half) is used, plants start to feel it.</p>
@@ -280,7 +293,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
     <p><b>Rain.</b> Rain goes into the tank after runoff, worked out with USDA curve numbers for lawns and open space (TR-55). Anything above full drains below the roots and is not saved for later.</p>
     <p><b>Minutes to set.</b> Run time = water needed ÷ sprinkler rate × 60, the Irrigation Association method (IA and ASIC, 2014, Appendix C). It is then multiplied by the scheduling multiplier 1 ÷ (0.4 + 0.6 × DU) so the driest quarter of the zone still gets enough (IA Landscape Irrigation Auditor). DU comes from your catch-can test, or a typical value for the head type (Mecham, 2004).</p>
     <p><b>Cycle and soak.</b> Sprays put water down faster than most soils take it in (Kirkham, 2023, ch. 7 and 13). The run is split into cycles so each one stays under the soil's maximum rate for its texture and slope, or under your own minutes-to-runoff.</p>
-    <p><b>The plan.</b> On each watering day the app waters if the tank would cross the red line before the next watering day. It holds off when the forecast low is 34 °F or colder, or when rain with at least a 50% chance is expected to cover the need in the next two days. Past days use recorded weather; the next 16 days use the forecast.</p>
+    <p><b>The plan.</b> On each watering day the app waters if the tank would cross the red line before the next watering day. It holds off when the forecast low is 34 °F or colder, or when rain with at least a 50% chance is expected to cover the need in the next two days. Past days use recorded weather, or your own gauge and station readings where you entered them; the next 16 days use the forecast.</p>
   </div>
   <details><summary>Assumptions to know</summary>
     <ul class="refs">
@@ -299,7 +312,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
     <div class="row"><button type="button" class="sec" id="bExp">Download backup</button><label class="sec" for="fImp" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;cursor:pointer">Load a backup</label><input id="fImp" type="file" accept=".json,application/json" hidden></div>
     <p class="help" id="impOut"></p>
   </details>
-  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.5.0</p>
+  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.6.0</p>
 </div></section>
 </main>
 
@@ -434,8 +447,9 @@ function inSeason(P,clim,n){const fr=frost(clim),J=doy(n);const on=P.on?doy(d2n(
 function run(z,P,Wx,T,pf,E){if(pf==null)pf=T;const h=hyd(z),N=normals(Wx.clim),s=startOf(pf),end=Math.max(E||0,T+16,pf+16),days=P.days||ALLD,rt=Wx.at||pf;
  const irr={};(z.log||[]).forEach(e=>{const n=d2n(e.d);irr[n]=(irr[n]||0)+(+e.in||0)});
  const chk={};(z.chk||[]).forEach(e=>{chk[d2n(e.d)]=e.pct});
- const pause=P.pause?d2n(P.pause):-1;
- const rows=[];for(let n=s;n<=end;n++){const w=Wx.days[n];let r;if(w&&w.tx!=null)r={tx:w.tx,tn:w.tn,p:(w.p||0)/25.4,et:(w.et??harg(w.tx,w.tn,P.lat,n))/25.4,pp:w.pp,wd:w.wd,src:n<=rt?'o':'f'};else{const m=N[mdk(n)]||{p:0,et:2,tx:null,tn:null};r={tx:null,tn:null,p:m.p/25.4,et:m.et/25.4,pp:null,wd:null,src:'n'}}r.n=n;rows.push(r)}
+ const pause=P.pause?d2n(P.pause):-1,ob=P.obs||{};
+ const rows=[];for(let n=s;n<=end;n++){const w=Wx.days[n],o=n<=rt?ob[n2d(n)]:null;let r;if(w&&w.tx!=null)r={tx:w.tx,tn:w.tn,p:(w.p||0)/25.4,et:(w.et??harg(w.tx,w.tn,P.lat,n))/25.4,pp:w.pp,wd:w.wd,src:n<=rt?'o':'f'};else if(o&&o.tx!=null&&o.tn!=null)r={tx:o.tx,tn:o.tn,p:0,et:harg(o.tx,o.tn,P.lat,n)/25.4,pp:null,wd:null,src:'o'};else{const m=N[mdk(n)]||{p:0,et:2,tx:null,tn:null};r={tx:null,tn:null,p:m.p/25.4,et:m.et/25.4,pp:null,wd:null,src:'n'}}
+  if(o){if(o.p!=null)r.p=o.p;if(o.tx!=null&&r.src!=='n')r.tx=o.tx;if(o.tn!=null&&r.src!=='n')r.tn=o.tn;if(o.et!=null)r.et=o.et;r.own=o.p!=null?2:1}r.n=n;rows.push(r)}
  const Sx=1000/h.cn-10,runoff=Pi=>Pi>.2*Sx?(Pi-.2*Sx)**2/(Pi+.8*Sx):0;
  const effRain=r=>r.p-runoff(r.p);
  let Dr=0;const wb=[];
@@ -451,7 +465,7 @@ function run(z,P,Wx,T,pf,E){if(pf==null)pf=T;const h=hyd(z),N=normals(Wx.clim),s
   else if(n>=T&&!season)why='off';else if(n>=T&&paused)why='paused';else if(n>=T&&!allowed)why='notday';
   const Q=runoff(r.p),ks=Dr>h.RAW?Math.max(0,(h.TAW-Dr)/(h.TAW-h.RAW)):1,eta=ks*etc;
   Dr=Dr-(r.p-Q)-I-Ip+eta;let dp=0;if(Dr<0){dp=-Dr;Dr=0}if(Dr>h.TAW)Dr=h.TAW;
-  wb.push({n,src:r.src,tx:r.tx,tn:r.tn,et:r.et,pp:r.pp,wd:r.wd,p:r.p,Q,I,Ip,net,why,pre,Dr,etc,eta,ks,dp,season})}
+  wb.push({n,src:r.src,own:r.own||0,tx:r.tx,tn:r.tn,et:r.et,pp:r.pp,wd:r.wd,p:r.p,Q,I,Ip,net,why,pre,Dr,etc,eta,ks,dp,season})}
  const today=wb.find(o=>o.n===T)||wb[wb.length-1],next=wb.find(o=>o.n>T&&o.n<=T+16&&o.why==='water');
  return{z,P,h,s,T,pf,wb,today,next}}
 
@@ -534,16 +548,46 @@ function renderWater(){if(!CUR)return;const svg=$('#wsvg'),R=CUR,T=R.T,rt=R.pf,w
  const fx=x(clamp(T,n0,n1)),rx=x(clamp(rt,n0,n1)),lab=T===rt?'Today':fmt(T);
  svg.innerHTML=`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="var(--grn)"/></pattern></defs>${g}${mt}<path d="${area(()=>TAW)}" fill="var(--soilf)" stroke="var(--soil)" stroke-width="1.5"/><path d="${area(o=>TAW-o.Dr)}" fill="var(--h2o)" opacity=".85"/><path d="${path(()=>TAW-RAW)}" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="6 4"/>${rt<n1?`<rect x="${rx}" y="${m.t}" width="${x(n1)-rx}" height="${ch}" fill="var(--bg)" opacity=".45"/>`:''}${T!==rt&&rt>=n0&&rt<=n1?`<line x1="${rx}" x2="${rx}" y1="${m.t}" y2="${ry}" stroke="var(--mut)" stroke-dasharray="3 3"/>`:''}<line x1="${m.l}" x2="${Wd-m.r}" y1="${ry}" y2="${ry}" stroke="var(--mut)"/>${bars}<text x="${m.l}" y="${ry-rain-4}">Rain and watering (bar height up to 1.5 in)</text><line x1="${fx}" x2="${fx}" y1="${m.t}" y2="${ry}" stroke="var(--ink)" stroke-width="2"/><text x="${fx+(fx>Wd-120?-6:6)}" y="${m.t+14}" text-anchor="${fx>Wd-120?'end':'start'}" style="fill:var(--ink);font-weight:600">${lab}</text>`}
 function renderWx7(R){const{h,z,wb,T,pf}=R,r=wb.filter(o=>o.n>=T&&o.n<T+7&&o.src!=='n');$('#wx7H').textContent=T===pf?'Next 7 days':'7 days from '+fmtW(T);
- $('#wx7').innerHTML=r.length?`<table><thead><tr><th>Day</th><th>High °F</th><th>Low °F</th><th>Rain in</th><th>Chance</th><th>Wind mph</th><th>Ref. ET in</th><th>Plant use in</th><th>Plan</th></tr></thead><tbody>${r.map(o=>{const pl=o.why==='water'?Math.round(runMin(h,o.net))+' min':o.I>0?'watered':{freeze:'hold, freeze',rain:'skip, rain',off:'off season',paused:'rain delay',notday:'not a watering day'}[o.why]||'–';return`<tr${o.n===T?' class="now"':''}><td>${o.n===pf?'Today':fmtW(o.n)}</td><td>${Math.round(o.tx)}</td><td>${Math.round(o.tn)}</td><td>${f2(o.p)}</td><td>${o.pp==null?'–':o.pp+'%'}</td><td>${o.wd==null?'–':Math.round(o.wd)}</td><td>${f2(o.et)}</td><td>${f2(o.etc)}</td><td>${pl}</td></tr>`}).join('')}</tbody></table>`:(T>pf+9?'<p class="sub">The forecast covers only the 16 days after today. Later days use normal weather, so there is no daily table for them.</p>':'<p class="sub">No forecast available right now.</p>')}
+ $('#wx7').innerHTML=r.length?`<table><thead><tr><th>Day</th><th>High °F</th><th>Low °F</th><th>Rain in</th><th>Chance</th><th>Wind mph</th><th>Ref. ET in</th><th>Plant use in</th><th>Plan</th></tr></thead><tbody>${r.map(o=>{const pl=o.why==='water'?Math.round(runMin(h,o.net))+' min':o.I>0?'watered':{freeze:'hold, freeze',rain:'skip, rain',off:'off season',paused:'rain delay',notday:'not a watering day'}[o.why]||'–';return`<tr${o.n===T?' class="now"':''}><td>${o.n===pf?'Today':fmtW(o.n)}</td><td>${Math.round(o.tx)}</td><td>${Math.round(o.tn)}</td><td>${f2(o.p)}${o.own===2?' •':''}</td><td>${o.pp==null?'–':o.pp+'%'}</td><td>${o.wd==null?'–':Math.round(o.wd)}</td><td>${f2(o.et)}</td><td>${f2(o.etc)}</td><td>${pl}</td></tr>`}).join('')}</tbody></table>${r.some(o=>o.own===2)?'<p class="help">• Rain from your own gauge or station.</p>':''}`:(T>pf+9?'<p class="sub">The forecast covers only the 16 days after today. Later days use normal weather, so there is no daily table for them.</p>':'<p class="sub">No forecast available right now.</p>')}
 function renderLists(R){const z=R.z;
  $('#iList').innerHTML=(z.log||[]).map((e,i)=>({e,i})).sort((a,b)=>a.e.d<b.e.d?1:-1).slice(0,40).map(({e,i})=>`<li><span>${fmtY(d2n(e.d))}: <b>${e.min?Math.round(e.min)+' min, ':''}${f2(e.in)} in</b></span><button type="button" class="lnk" data-rm="${i}">Remove</button></li>`).join('')||'<li><span class="help">Nothing logged yet.</span></li>';
- $('#cList').innerHTML=(z.chk||[]).map((e,i)=>({e,i})).sort((a,b)=>a.e.d<b.e.d?1:-1).map(({e,i})=>`<li><span>${fmtY(d2n(e.d))}: <b>${Math.round(e.pct)}% full</b></span><button type="button" class="lnk" data-rc="${i}">Remove</button></li>`).join('')||'<li><span class="help">No soil checks. The tank is assumed full on '+fmtY(R.s)+'.</span></li>';
+ $('#cList').innerHTML=(z.chk||[]).map((e,i)=>({e,i})).sort((a,b)=>a.e.d<b.e.d?1:-1).map(({e,i})=>`<li><span>${fmtY(d2n(e.d))}: <b>${Math.round(e.pct)}% full</b>${e.src==='sensor'?' (sensor)':''}</span><button type="button" class="lnk" data-rc="${i}">Remove</button></li>`).join('')||'<li><span class="help">No soil checks. The tank is assumed full on '+fmtY(R.s)+'.</span></li>';
+ renderGauge(R);
  if(!$('#iDate').value)$('#iDate').value=n2d(R.pf);if(!$('#cDate').value)$('#cDate').value=n2d(R.pf);
  if(!$('#iAmt').value){const m=R.today.why==='water'?runMin(R.h,R.today.net):runMin(R.h,R.h.RAW);$('#iAmt').value=Math.round(m)}}
 function renderMonths(R){const{wb,T,h}=R,mn=monthNormals(W.clim),rows={};wb.filter(o=>o.n<=Math.min(T,R.pf)).forEach(o=>{const d=D(o.n),k=d.getUTCFullYear()*12+d.getUTCMonth(),r=rows[k]||(rows[k]={k,p:0,et:0,etc:0,eta:0,I:0,Q:0,dp:0,days:0});r.p+=o.p;r.et+=o.et;r.etc+=o.etc;r.eta+=o.eta;r.I+=o.I;r.Q+=o.Q;r.dp+=o.dp;r.days++});
  const L=Object.values(rows).sort((a,b)=>a.k-b.k),tot=k=>L.reduce((s,r)=>s+r[k],0);
  $('#moSub').textContent=`Since ${fmtY(R.s)}. Normal rain is the 10-year average for the month. Gallons use this zone's area.`;
  $('#months').innerHTML=`<table><thead><tr><th>Month</th><th>Rain in</th><th>Normal rain</th><th>Ref. ET in</th><th>Plant need in</th><th>Watered in</th><th>Gallons</th><th>Ran off or drained</th></tr></thead><tbody>${L.map(r=>{const mo=r.k%12,nm=mn?mn[mo]:null;return`<tr><td>${MON[mo]} ${Math.floor(r.k/12)}${r.days<28?' ('+r.days+' days)':''}</td><td>${f2(r.p)}</td><td>${nm?f2(nm.p/25.4):'–'}</td><td>${f2(r.et)}</td><td>${f2(r.etc)}</td><td>${f2(r.I)}</td><td>${h.area?num(r.I*h.area*.6233):'–'}</td><td>${f2(r.Q+r.dp)}</td></tr>`}).join('')}<tr class="now"><td>Total</td><td>${f2(tot('p'))}</td><td></td><td>${f2(tot('et'))}</td><td>${f2(tot('etc'))}</td><td>${f2(tot('I'))}</td><td>${h.area?num(tot('I')*h.area*.6233):'–'}</td><td>${f2(tot('Q')+tot('dp'))}</td></tr></tbody></table>`}
+
+/* ---------- own gauge, station and Raspberry Pi readings ---------- */
+function renderGauge(R){const P=R.P,ob=P.obs||{},ks=Object.keys(ob).sort().reverse();
+ $('#gList').innerHTML=ks.slice(0,30).map(d=>{const o=ob[d],b=[];if(o.p!=null)b.push(f2(o.p)+' in rain');if(o.tx!=null)b.push('high '+Math.round(o.tx)+'°');if(o.tn!=null)b.push('low '+Math.round(o.tn)+'°');if(o.et!=null)b.push('ET '+f2(o.et)+' in');return`<li><span>${esc(fmtY(d2n(d)))}: <b>${esc(b.join(', '))}</b></span><button type="button" class="lnk" data-rg="${esc(d)}">Remove</button></li>`}).join('')+(ks.length>30?`<li><span class="help">and ${ks.length-30} earlier days</span></li>`:'')||'<li><span class="help">No readings yet. The weather service is used for every day.</span></li>';
+ if(!$('#gDate').value)$('#gDate').value=n2d(R.pf);$('#gDate').max=n2d(R.pf);
+ $('#piBox').hidden=!PIOK;$('#piUse').checked=!!P.pi}
+const rdDate=t=>{t=String(t||'').trim().replace(/^"|"$/g,'');let m=t.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);if(m)return n2d(d2n(m[1]+'-'+m[2]+'-'+m[3]));m=t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return n2d(d2n(m[3]+'-'+m[1]+'-'+m[2]));return null};
+function parseReadings(txt){const L=String(txt).replace(/^﻿/,'').split(/\r?\n/).filter(x=>x.trim());if(L.length<2)return null;const sep=L[0].includes('\t')?'\t':L[0].includes(';')&&!L[0].includes(',')?';':',';
+ const H=L[0].split(sep).map(x=>x.trim().replace(/^"|"$/g,'').toLowerCase().replace(/[\s()°]+/g,'_').replace(/_+$/,'')),ix=k=>H.indexOf(k),c={d:ix('date'),pi:ix('rain_in'),pm:ix('rain_mm'),xf:ix('tmax_f'),nf:ix('tmin_f'),xc:ix('tmax_c'),nc:ix('tmin_c'),ei:ix('et0_in'),em:ix('et0_mm'),z:ix('zone'),v:ix('soil_vwc')};
+ if(c.d<0)return null;const days={},soil=[];let bad=0,rows=0;
+ const num=(a,k,lo,hi)=>{if(k<0)return null;const t=(a[k]||'').trim().replace(/^"|"$/g,'');if(t==='')return null;const v=+t;return isFinite(v)&&v>=lo&&v<=hi?v:NaN};
+ for(const line of L.slice(1)){const a=line.split(sep),d=rdDate(a[c.d]);if(!d){bad++;continue}
+  let p=num(a,c.pi,0,15);if(p==null){p=num(a,c.pm,0,400);if(p!=null)p=p/25.4}
+  let tx=num(a,c.xf,-60,130);if(tx==null){tx=num(a,c.xc,-50,55);if(tx!=null)tx=c2f(tx)}
+  let tn=num(a,c.nf,-60,130);if(tn==null){tn=num(a,c.nc,-50,55);if(tn!=null)tn=c2f(tn)}
+  let et=num(a,c.ei,0,1);if(et==null){et=num(a,c.em,0,25);if(et!=null)et=et/25.4}
+  const v=num(a,c.v,0,60),zn=c.z>=0?(a[c.z]||'').trim().replace(/^"|"$/g,''):'';
+  if([p,tx,tn,et,v].some(x=>Number.isNaN(x))){bad++;continue}
+  if(v!=null&&zn)soil.push({d,zone:zn,vwc:v});
+  if(p==null&&tx==null&&tn==null&&et==null){if(v!=null&&zn)rows++;continue}
+  const o=days[d]||(days[d]={});rows++;if(p!=null)o.p=(o.p||0)+p;if(tx!=null)o.tx=o.tx==null?tx:Math.max(o.tx,tx);if(tn!=null)o.tn=o.tn==null?tn:Math.min(o.tn,tn);if(et!=null)o.et=(o.et||0)+et}
+ return{days,soil,bad,rows}}
+function mergeReadings(P,res){const ob=P.obs=P.obs||{},lim=n2d(todayOf(P));let nd=0,ns=0;
+ Object.entries(res.days).forEach(([d,o])=>{if(d>lim)return;const t=ob[d]=Object.assign({},ob[d]);['p','tx','tn','et'].forEach(k=>{if(o[k]!=null)t[k]=+o[k].toFixed(k==='tx'||k==='tn'?1:3)});nd++});
+ res.soil.forEach(s=>{if(s.d>lim)return;const z=ST.zones.find(x=>x.prop===P.id&&x.name.trim().toLowerCase()===s.zone.toLowerCase());if(!z)return;const S=SOILS[z.soil]||SOILS.loam,pct=clamp((s.vwc/100-S[2])/(S[1]-S[2])*100,0,100);z.chk=(z.chk||[]).filter(e=>!(e.src==='sensor'&&e.d===s.d));z.chk.push({d:s.d,pct:Math.round(pct),src:'sensor'});ns++});
+ return{nd,ns}}
+let PIOK=false;
+async function pullPi(P){try{const r=await fetch('readings.csv',{cache:'no-store'});if(!r.ok)return null;const res=parseReadings(await r.text());if(!res)return null;const m=mergeReadings(P,res);save();return m}catch(e){return null}}
+const TPL='date,rain_in,tmax_f,tmin_f,et0_in,zone,soil_vwc\n';
 
 /* ---------- loading ---------- */
 const NOFETCH='Could not reach the weather service, so this shows an estimate from typical weather. Check the internet connection. (Inside the Claude preview, outside lookups are blocked; open the hosted app or the downloaded index.html in Chrome, Edge, Safari or Firefox instead.)';
@@ -553,7 +597,8 @@ async function load(){const z=zone(),P=propOf(z);if(P.id!==lastP){viewN=null;las
  if(P.demo){W=demoWx(P);const T=d2n(P.asOf);ST.zones.filter(x=>x.demo&&x.prop===P.id&&!x.logMade).forEach(x=>{x.log=[];const R=run(x,P,W,T,startOf(T));x.log=R.wb.filter(o=>o.n<T&&o.Ip>0&&o.n%5!==0).map(o=>{const m=Math.round(runMin(R.h,o.net));return{d:n2d(o.n),min:m,in:+(m*R.h.pr/60).toFixed(3)}});x.logMade=true});msg('The sample yard uses made-up summer weather so you can see how the dashboard works. Add your own zone with New zone.')}
  else{const c=LS.get('irrdash-wx-'+P.id);W=c&&c.key===wkey(P)?c:null;
   if(!W||W.at!==realToday()){msg('Loading weather for '+(P.place||P.loc)+'…');try{W=await fetchWx(P);LS.set('irrdash-wx-'+P.id,W);msg('')}catch(e){if(W)msg('Could not refresh the weather. Showing weather saved on '+fmtY(W.at)+'.','warn');else{const T=realToday(),y=D(T).getUTCFullYear();const cl=synth(P.lat,d2n((y-10)+'-01-01'),d2n((y-1)+'-12-31'),104729);W={demo:true,est:true,at:T,days:{},clim:cl};msg(NOFETCH,'warn')}}}}
- $('#iAmt').value='';$('#iDate').value='';$('#cDate').value='';render()}
+ if(PIOK&&P.pi&&!P.demo){const m=await pullPi(P);if(m)msg('Loaded '+m.nd+' day(s) of readings'+(m.ns?' and '+m.ns+' soil reading(s)':'')+' from this Raspberry Pi.')}
+ $('#iAmt').value='';$('#iDate').value='';$('#cDate').value='';$('#gDate').value='';render()}
 
 /* ---------- setup form ---------- */
 $('#zSoil').innerHTML=Object.entries(SOILS).map(([k,v])=>`<option value="${k}">${v[0]} (${((v[1]-v[2])*12).toFixed(2)} in per ft)</option>`).join('');
@@ -614,6 +659,18 @@ $('#bAddI').onclick=()=>{const z=zone(),d=$('#iDate').value,a=+$('#iAmt').value,
 $('#iList').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;zone().log.splice(+b.dataset.rm,1);save();render()};
 $('#cFeel').onchange=()=>{$('#cVwcBox').hidden=$('#cFeel').value!=='m'};
 $('#bChk').onclick=()=>{const z=zone(),d=$('#cDate').value;if(!d)return;let pct;if($('#cFeel').value==='m'){const S=SOILS[z.soil]||SOILS.loam,v=+$('#cVwc').value/100;if(!(v>0))return;pct=clamp((v-S[2])/(S[1]-S[2])*100,0,100)}else pct=+$('#cFeel').value;(z.chk=z.chk||[]).push({d,pct});save();render()};
+$('#bGauge').onclick=()=>{const P=propOf(zone()),d=$('#gDate').value,out=$('#gOut'),g=id=>{const t=$(id).value.trim();return t===''?null:+t};const p=g('#gRain'),tx=g('#gHi'),tn=g('#gLo');
+ if(!d){out.textContent='Pick a date.';return}if(d>n2d(todayOf(P))){out.textContent='Readings can only be for today or earlier.';return}
+ if(p==null&&tx==null&&tn==null){out.textContent='Enter rain, a high or a low.';return}
+ if(p!=null&&!(p>=0&&p<=15)||tx!=null&&!(tx>=-60&&tx<=130)||tn!=null&&!(tn>=-60&&tn<=130)){out.textContent='That number looks out of range (rain 0 to 15 in, temperatures -60 to 130 °F).';return}
+ if(tx!=null&&tn!=null&&tn>tx){out.textContent='The low is above the high.';return}
+ const ob=P.obs=P.obs||{},o=ob[d]=Object.assign({},ob[d]);if(p!=null)o.p=p;if(tx!=null)o.tx=tx;if(tn!=null)o.tn=tn;out.textContent='';['#gRain','#gHi','#gLo'].forEach(i=>$(i).value='');save();render()};
+$('#gList').onclick=e=>{const b=e.target.closest('[data-rg]');if(!b)return;const P=propOf(zone());if(P.obs)delete P.obs[b.dataset.rg];save();render()};
+$('#fRd').onchange=async e=>{const f=e.target.files[0],out=$('#gOut');if(!f)return;e.target.value='';if(f.size>5e6){out.textContent='That file is too big (over 5 MB).';return}
+ const res=parseReadings(await f.text());if(!res||!res.rows){out.textContent='No readings found. The first row needs column names, including date and at least one of rain_in, tmax_f, tmin_f or soil_vwc.';return}
+ const P=propOf(zone()),m=mergeReadings(P,res);save();out.textContent=`Loaded ${m.nd} day(s)`+(m.ns?` and ${m.ns} soil reading(s)`:'')+(res.bad?`. Skipped ${res.bad} row(s) with a bad date or a number out of range.`:'.')+(res.soil.length>m.ns?' Some soil rows did not match a zone name at this property.':'');render()};
+$('#bTpl').onclick=()=>{const b=new Blob([TPL],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-readings.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+$('#piUse').onchange=async e=>{const P=propOf(zone());P.pi=e.target.checked;save();if(P.pi){const m=await pullPi(P);$('#gOut').textContent=m?'Loaded '+m.nd+' day(s) from this Raspberry Pi.':'Could not read readings.csv from this Raspberry Pi.'}render()};
 $('#cList').onclick=e=>{const b=e.target.closest('[data-rc]');if(!b)return;zone().chk.splice(+b.dataset.rc,1);save();render()};
 $('#vShort').onclick=()=>{view='short';$('#vShort').setAttribute('aria-pressed','true');$('#vLong').setAttribute('aria-pressed','false');renderWater()};
 $('#vLong').onclick=()=>{view='long';$('#vLong').setAttribute('aria-pressed','true');$('#vShort').setAttribute('aria-pressed','false');renderWater()};
@@ -633,7 +690,7 @@ $('#refs').innerHTML=SK.map(k=>`<li>${esc(SRC[k])}</li>`).join('');
  $('#bPrev').onclick=()=>step(-1);$('#bNext').onclick=()=>step(1);
  $('#bToday').onclick=()=>{viewN=null;render()};}
 const ro=new ResizeObserver(()=>renderWater());ro.observe($('#wfig'));
-load();
+(location.protocol==='http:'?fetch('readings.csv',{method:'HEAD',cache:'no-store'}).then(r=>{PIOK=r.ok}).catch(()=>{}):Promise.resolve()).then(load);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
