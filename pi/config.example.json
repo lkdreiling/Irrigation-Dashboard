@@ -1,0 +1,10 @@
+{
+  "port": 8080,
+  "rain_gpio": 6,
+  "inches_per_tip": 0.011,
+  "ds18b20": true,
+  "read_every_min": 5,
+  "soil_zones": {"1": "Front lawn", "2": "Back lawn"},
+  "passkey": "",
+  "keep_days": 400
+}
