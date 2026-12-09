@@ -20,7 +20,8 @@ A zone-by-zone landscape irrigation scheduler for homeowners and grounds keepers
 1. **Data:** Open-Meteo forecast (`past_days` ≤ 92, 16 days, incl. `precipitation_probability_max`, `wind_speed_10m_max`) + archive (from Mar 1 and a 10-year normal). ZIP via zippopotam.us; addresses via Nominatim, falling back to Open-Meteo geocoding; `lat, lon` works offline.
 2. **Hydraulics (`hyd()`):** soil FC/PWP (Saxton & Rawls classes, same as the Streamlit app), plant factor × microclimate, sprinkler PR from head count (catalog averages × 0.5 half-circle factor), area/flow, or catch-can test; DU → scheduling multiplier 1/(0.4+0.6 DU); max intake rate from Hunter's soil/slope table.
 3. **Model (`run()`):** FAO-56 daily depletion from Mar 1 with TR-55 lawn curve-number runoff and Ks stress; soil checks reset the tank. Planner for today..+16: water on allowed in-season days when Dr + ETc × gap ≥ RAW, hold for forecast low ≤ 34 °F, skip if ≥50%-chance rain in 2 days covers it, respect rain delay.
-4. **UI:** verdict + figures + tank, 16-day plan strip, all-zone cards, water-balance SVG (6 weeks / year), 7-day table, log, soil check, monthly table, methods, sources, backup.
+4. **Day slider (`viewN`):** sticky "Viewing" bar, Mar 1 (`startOf`) to Dec 31 or the forecast end. `run(z,P,Wx,T,pf,E)`: `T` = viewed day, `pf` = real today (plan starts there, so past days show only logged water and future days assume the plan is followed), `E` = end of the run. Past days get a "what happened" verdict; today's view must match the no-slider output.
+5. **UI:** verdict + figures + tank, 16-day plan strip, all-zone cards, water-balance SVG (6 weeks / year), 7-day table, log, soil check, monthly table, methods, sources, backup.
 
 ## Runtime Notes
 - Plain words, imperial units, every number explained. Values from APIs and user text are inserted escaped, never as raw HTML.
@@ -30,7 +31,7 @@ A zone-by-zone landscape irrigation scheduler for homeowners and grounds keepers
 - `vMAJOR.MIDDLE.MINOR`. The version string lives in two places, bump together: `README.md` title and the footer line in `index.html` ("Irrigation Dashboard vX.Y.Z"). The legacy `et_dashboard.py` footer stays at its last Streamlit version.
 - When `index.html` changes in a way that matters offline, also bump the cache name `irrdash-vN` in `sw.js`.
 - `MAJOR` is bumped by the owner by hand; `MIDDLE` = version branch (`v0.41`); `MINOR` = patches within the branch.
-- **Shipped** on `main`: web app **v0.41.2** (PR #17, Dec 2026). **In development:** branch `claude/project-thread-y6hxtf`, **v0.41.3** (hidden form fields were showing because CSS overrode `hidden`; a soil check dated today now shows in today's tank).
+- **Shipped** on `main`: web app **v0.41.3** (PR #18, Dec 2026). **In development:** branch `claude/project-thread-ft7xo3`, **v0.42.0** ("Viewing" day slider, like Crop/Turf Dashboard).
 - When bumping, update only the two live declarations plus this line; leave historical mentions alone.
 
 ## Git / Push Workflow

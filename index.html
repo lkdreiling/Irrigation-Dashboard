@@ -53,6 +53,18 @@ select,input,textarea{border:1.5px solid var(--line);background:var(--bg);color:
 textarea{padding:8px 10px;width:100%;min-height:80px}
 input[type=checkbox],input[type=radio]{min-height:0;width:22px;height:22px;accent-color:var(--h2o)}
 label{font-weight:600}
+.asofbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(6px);border-bottom:1.5px solid var(--line);padding:6px max(5vw,16px)}
+.asof{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto auto;gap:4px 8px;align-items:center}
+.stp{width:44px;padding:0;font-size:26px;line-height:1;background:transparent;color:var(--h2o);border:1.5px solid var(--line)}
+#asof{-webkit-appearance:none;appearance:none;height:44px;background:transparent;touch-action:pan-y;cursor:pointer;border:0;padding:0;--p:0%}
+#asof::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(var(--h2o),var(--h2o)) 0 0/var(--p) 100% no-repeat,var(--line)}
+#asof::-moz-range-track{height:10px;border-radius:5px;background:var(--line)}
+#asof::-moz-range-progress{height:10px;border-radius:5px;background:var(--h2o)}
+#asof::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-10px;border-radius:50%;background:var(--h2o);border:3px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.45)}
+#asof::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--h2o);border:3px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.asof small{display:block;font-weight:400;color:var(--mut);font-size:13px;text-align:right}
+.asof span{white-space:nowrap;font-weight:600;text-align:right}
+@media(max-width:600px){.asof{grid-template-columns:auto minmax(0,1fr) auto}.asof label{grid-column:1;grid-row:1}.asof span{grid-column:2;grid-row:1;text-align:right}.asof .lnk{grid-column:3;grid-row:1}.asof #bPrev{grid-column:1;grid-row:2}.asof input{grid-column:2;grid-row:2}.asof #bNext{grid-column:3;grid-row:2}}
 .msg{padding:12px max(5vw,16px);background:var(--h2of);border-bottom:1px solid var(--line)}
 .msg.warn{background:light-dark(#fff1d6,#3a2c0f)}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:28px;align-items:start}
@@ -150,6 +162,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
   <button id="bEdit" type="button">Edit zone</button>
   <button id="bNew" type="button">New zone</button>
 </div></header>
+<div class="asofbar"><div class="wrap asof"><label for="asof">Viewing</label><button type="button" class="stp" id="bPrev" aria-label="Back one day">&lsaquo;</button><input type="range" id="asof" min="0" max="1" step="1" value="0" aria-describedby="asofL"><button type="button" class="stp" id="bNext" aria-label="Forward one day">&rsaquo;</button><span id="asofL"></span><button type="button" class="lnk" id="bToday">Today</button></div></div>
 <div id="msg" class="msg" hidden></div>
 
 <section class="band alt" id="setup" hidden><div class="wrap">
@@ -213,7 +226,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
 </div></section>
 
 <section class="band alt"><div class="wrap">
-  <h2>Watering plan, next 16 days</h2>
+  <h2 id="planH">Watering plan, next 16 days</h2>
   <p class="sub" id="planSub"></p>
   <div class="plan" id="plan"></div>
   <div class="key"><span><i style="--c:var(--h2o)"></i>Water (minutes to set)</span><span>Rain amount and chance shown when rain is likely</span><span><i style="--c:var(--red)"></i>Freeze, hold off</span><span>Faded = not a watering day or sprinklers off</span></div>
@@ -234,7 +247,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
       <div class="key"><span><i style="--c:var(--h2o)"></i>Usable water in the root zone</span><span><i style="--c:var(--soilf);outline:1px solid var(--soil)"></i>Root-zone capacity</span><span><i style="--c:var(--red)"></i>Water-now line</span><span><i style="--c:color-mix(in srgb,var(--h2o) 55%,transparent)"></i>Rain</span><span><i style="--c:var(--grn)"></i>Watering (striped = planned)</span></div></div>
     <div id="wside"></div>
   </div>
-  <h3 style="margin-top:26px">Next 7 days</h3>
+  <h3 style="margin-top:26px" id="wx7H">Next 7 days</h3>
   <div class="scroll" id="wx7"></div>
 </div></section>
 
@@ -286,7 +299,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
     <div class="row"><button type="button" class="sec" id="bExp">Download backup</button><label class="sec" for="fImp" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;cursor:pointer">Load a backup</label><input id="fImp" type="file" accept=".json,application/json" hidden></div>
     <p class="help" id="impOut"></p>
   </details>
-  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.41.3</p>
+  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.42.0</p>
 </div></section>
 </main>
 
@@ -355,7 +368,10 @@ let ST=LS.get('irrdash-v1');if(!ST||!ST.zones||!ST.zones.length)ST=clone(DEMO);
 const save=()=>LS.set('irrdash-v1',ST);
 const zone=()=>ST.zones.find(z=>z.id===ST.active)||ST.zones[0];
 const propOf=z=>ST.props.find(p=>p.id===z.prop)||ST.props[0];
-let W=null,editing=null,view='short',CUR=null;
+let W=null,editing=null,view='short',CUR=null,viewN=null;
+const todayOf=P=>P.demo?d2n(P.asOf):realToday();
+/* slider range: Mar 1 when the tank starts counting, to Dec 31 of that year (or the end of the forecast, if later) */
+const spanOf=P=>{const rt=todayOf(P),s=startOf(rt);return[s,Math.max(rt+16,d2n(D(s).getUTCFullYear()+'-12-31'))]};
 
 /* ---------- weather ---------- */
 function ra(lat,J){const phi=lat*Math.PI/180,dr=1+.033*Math.cos(2*Math.PI*J/365),dl=.409*Math.sin(2*Math.PI*J/365-1.39),ws=Math.acos(clamp(-Math.tan(phi)*Math.tan(dl),-1,1));return 37.586*dr*(ws*Math.sin(phi)*Math.sin(dl)+Math.cos(phi)*Math.cos(dl)*Math.sin(ws))}
@@ -415,11 +431,11 @@ const gallons=(h,mins,net)=>h.flow?mins*h.flow:h.area?net*h.SM*h.area*.6233:null
 
 /* ---------- model ---------- */
 function inSeason(P,clim,n){const fr=frost(clim),J=doy(n);const on=P.on?doy(d2n(D(n).getUTCFullYear()+P.on.slice(4))):fr.spring+1,off=P.off?doy(d2n(D(n).getUTCFullYear()+P.off.slice(4))):fr.fall-1;return on<=off?J>=on&&J<=off:J>=on||J<=off}
-function run(z,P,Wx,T,pf){if(pf==null)pf=T;const h=hyd(z),N=normals(Wx.clim),s=startOf(T),end=T+16,days=P.days||ALLD;
+function run(z,P,Wx,T,pf,E){if(pf==null)pf=T;const h=hyd(z),N=normals(Wx.clim),s=startOf(pf),end=Math.max(E||0,T+16,pf+16),days=P.days||ALLD,rt=Wx.at||pf;
  const irr={};(z.log||[]).forEach(e=>{const n=d2n(e.d);irr[n]=(irr[n]||0)+(+e.in||0)});
  const chk={};(z.chk||[]).forEach(e=>{chk[d2n(e.d)]=e.pct});
  const pause=P.pause?d2n(P.pause):-1;
- const rows=[];for(let n=s;n<=end;n++){const w=Wx.days[n];let r;if(w&&w.tx!=null)r={tx:w.tx,tn:w.tn,p:(w.p||0)/25.4,et:(w.et??harg(w.tx,w.tn,P.lat,n))/25.4,pp:w.pp,wd:w.wd,src:n<=T?'o':'f'};else{const m=N[mdk(n)]||{p:0,et:2,tx:null,tn:null};r={tx:null,tn:null,p:m.p/25.4,et:m.et/25.4,pp:null,wd:null,src:'n'}}r.n=n;rows.push(r)}
+ const rows=[];for(let n=s;n<=end;n++){const w=Wx.days[n];let r;if(w&&w.tx!=null)r={tx:w.tx,tn:w.tn,p:(w.p||0)/25.4,et:(w.et??harg(w.tx,w.tn,P.lat,n))/25.4,pp:w.pp,wd:w.wd,src:n<=rt?'o':'f'};else{const m=N[mdk(n)]||{p:0,et:2,tx:null,tn:null};r={tx:null,tn:null,p:m.p/25.4,et:m.et/25.4,pp:null,wd:null,src:'n'}}r.n=n;rows.push(r)}
  const Sx=1000/h.cn-10,runoff=Pi=>Pi>.2*Sx?(Pi-.2*Sx)**2/(Pi+.8*Sx):0;
  const effRain=r=>r.p-runoff(r.p);
  let Dr=0;const wb=[];
@@ -436,39 +452,48 @@ function run(z,P,Wx,T,pf){if(pf==null)pf=T;const h=hyd(z),N=normals(Wx.clim),s=s
   const Q=runoff(r.p),ks=Dr>h.RAW?Math.max(0,(h.TAW-Dr)/(h.TAW-h.RAW)):1,eta=ks*etc;
   Dr=Dr-(r.p-Q)-I-Ip+eta;let dp=0;if(Dr<0){dp=-Dr;Dr=0}if(Dr>h.TAW)Dr=h.TAW;
   wb.push({n,src:r.src,tx:r.tx,tn:r.tn,et:r.et,pp:r.pp,wd:r.wd,p:r.p,Q,I,Ip,net,why,pre,Dr,etc,eta,ks,dp,season})}
- const today=wb.find(o=>o.n===T)||wb[wb.length-1],next=wb.find(o=>o.n>T&&o.why==='water');
- return{z,P,h,s,T,wb,today,next}}
+ const today=wb.find(o=>o.n===T)||wb[wb.length-1],next=wb.find(o=>o.n>T&&o.n<=T+16&&o.why==='water');
+ return{z,P,h,s,T,pf,wb,today,next}}
 
 /* ---------- verdict ---------- */
-function verdict(R){const{h,today:t,next,z}=R;const ag=R.wb.filter(o=>o.n<R.T).pop()||t;const D0=t.pre;
- const pct=Math.round(100*(1-D0/h.TAW));let v,cls,sub;
- if(t.why==='water'){const m=runMin(h,t.net),c=cycles(h,z,m);v=Math.round(m)+' min';cls='';sub=`Water today. Set this zone for ${Math.round(m)} minutes`+(c.n>1?`, split into ${c.n} cycles of about ${c.each} minutes with 30 to 60 minutes between starts so it soaks in.`:'.')}
- else if(t.I>0){v='Watered';cls='ok';sub=`You logged ${f2(t.I)} in today.`}
- else if(t.why==='off'){v='Off season';cls='off';sub='Sprinklers are usually winterized here now.'}
+function verdict(R){const{h,today:t,next,z,T,pf}=R;const D0=t.pre;
+ const pct=Math.round(100*(1-D0/h.TAW));let v,cls,sub;const now=T===pf,day=fmtW(T),est=t.src==='n'?' This is an estimate from normal weather.':t.src==='f'&&!now?' This uses the forecast.':'';
+ if(T<pf){/* a past day: what happened */
+  if(t.I>0){v='Watered';cls='ok';sub=`You logged ${f2(t.I)} in on ${day}.`}
+  else if(!t.season){v='Off season';cls='off';sub=`On ${day} the sprinklers were usually winterized here.`}
+  else if(D0>h.RAW){v='Dry';cls='stop';sub=`On ${day} the soil was past the water-now line, so the plants were short of water.`}
+  else{v='No water';cls='ok';sub=`On ${day} the soil had enough water.`}
+  return{v,cls,sub,pct,D0}}
+ if(t.why==='water'){const m=runMin(h,t.net),c=cycles(h,z,m);v=Math.round(m)+' min';cls='';sub=(now?'Water today. Set':'Planned for '+day+': set')+` this zone for ${Math.round(m)} minutes`+(c.n>1?`, split into ${c.n} cycles of about ${c.each} minutes with 30 to 60 minutes between starts so it soaks in.`:'.')}
+ else if(t.I>0){v='Watered';cls='ok';sub=`You logged ${f2(t.I)} in ${now?'today':'for '+day}.`}
+ else if(t.why==='off'){v='Off season';cls='off';sub=now?'Sprinklers are usually winterized here now.':`On ${day} the sprinklers are usually winterized here.`}
  else if(t.why==='paused'){v='Rain delay';cls='off';sub=`Watering is paused through ${fmtW(d2n(R.P.pause))}.`}
- else if(t.why==='freeze'){v='Hold off';cls='stop';sub=`Water is due, but the low tonight is ${Math.round(t.tn)} °F. Wait for a warmer day so pipes and heads don't freeze.`}
- else if(t.why==='rain'){v='Skip';cls='ok';sub='Water is nearly due, but rain in the next two days should cover it.'}
- else if(t.why==='notday'){v='Not today';cls='off';sub='Today is not one of your watering days.'}
- else{v='No water';cls='ok';sub='The soil has enough water today.'}
+ else if(t.why==='freeze'){v='Hold off';cls='stop';sub=`Water is due, but the low ${now?'tonight':'that night'} is ${Math.round(t.tn)} °F. Wait for a warmer day so pipes and heads don't freeze.`}
+ else if(t.why==='rain'){v='Skip';cls='ok';sub=`Water is nearly due, but rain in the ${now?'next two days':'two days from '+day} should cover it.`}
+ else if(t.why==='notday'){v='Not today';cls='off';sub=now?'Today is not one of your watering days.':`${day} is not one of your watering days.`;if(!now)v='Off day'}
+ else{v='No water';cls='ok';sub=now?'The soil has enough water today.':`On ${day} the soil should have enough water.`}
  if(next&&t.why!=='water')sub+=` Next watering ${fmtW(next.n)}${next.src==='n'?' (estimate)':''}, about ${Math.round(runMin(h,next.net))} minutes.`;
+ if(!now&&!(t.I>0))sub+=est+(t.why==='off'?'':' It assumes you follow the plan from today on.');
  return{v,cls,sub,pct,D0}}
 
 /* ---------- render ---------- */
+function renderAsOf(R,s0,E){const T=R.T,rt=R.pf,sl=$('#asof');sl.max=E-s0;sl.value=T-s0;sl.style.setProperty('--p',((T-s0)/Math.max(1,E-s0)*100)+'%');
+ const st=T===rt?'today':T<rt?'recorded weather':T<=rt+16?'forecast':'projected, normal weather';$('#asofL').innerHTML=esc(fmtW(T)+', '+D(T).getUTCFullYear())+'<small>'+esc((R.P.demo?'sample, ':'')+st)+'</small>';$('#bToday').textContent=R.P.demo?'Reset':'Today'}
 function msg(t,cls){const m=$('#msg');m.hidden=!t;m.className='msg'+(cls?' '+cls:'');m.textContent=t||''}
-function render(){const z=zone(),P=propOf(z);if(!W)return;const T=P.demo?d2n(P.asOf):realToday();const R=run(z,P,W,T);CUR=R;const{h,wb,today:t}=R;const V=verdict(R);
+function render(){const z=zone(),P=propOf(z);if(!W)return;const rt=todayOf(P),[s0,E]=spanOf(P);viewN=clamp(viewN==null?rt:viewN,s0,E);const T=viewN,now=T===rt;const R=run(z,P,W,T,rt,E);CUR=R;const{h,wb,today:t}=R;const V=verdict(R);renderAsOf(R,s0,E);
  $('#who').textContent=`${P.name} · ${z.name} · ${P.place||P.loc}`;
  const vb=$('#verdict');vb.textContent=V.v;vb.className='big '+V.cls;$('#vsub').textContent=V.sub;
- const l7=wb.filter(o=>o.n<T&&o.n>=T-7),n7=wb.filter(o=>o.n>=T&&o.n<T+7),rain7=n7.reduce((a,o)=>a+(o.src!=='n'?o.p:0),0),pp7=Math.max(0,...n7.filter(o=>o.p>.05&&o.pp!=null).map(o=>o.pp));
+ const n7=wb.filter(o=>o.n>=T&&o.n<T+7),rain7=n7.reduce((a,o)=>a+o.p,0),nrm7=n7.some(o=>o.src==='n'),pp7=T<rt?0:Math.max(0,...n7.filter(o=>o.n>=rt&&o.src!=='n'&&o.p>.05&&o.pp!=null).map(o=>o.pp));
  const m=t.why==='water'?runMin(h,t.net):R.next?runMin(h,R.next.net):runMin(h,h.RAW),g=gallons(h,m,t.why==='water'?t.net:R.next?R.next.net:h.RAW);
  $('#figs').innerHTML=[
   [f2(V.D0)+' in','Used since full (of '+f2(h.TAW)+' in the root zone can hold)'],
   [f2(h.RAW)+' in','Water when this much is used ('+(z.mad||50)+'%)'],
-  [f2(t.etc)+' in/day','Plant water use today (ET₀ '+f2(t.et)+' × '+h.KL.toFixed(2)+')'],
-  [f2(rain7)+' in'+(pp7?' · '+pp7+'%':''),'Rain forecast, next 7 days'+(pp7?' (chance on the wettest day)':'')],
+  [f2(t.etc)+' in/day','Plant water use '+(now?'today':'that day')+' (ET₀ '+f2(t.et)+' × '+h.KL.toFixed(2)+')'],
+  [f2(rain7)+' in'+(pp7?' · '+pp7+'%':''),(now?'Rain forecast, next 7 days':'Rain, 7 days from '+fmt(T))+(pp7?' (chance on the wettest day)':'')+(nrm7?' (partly normal weather)':'')],
   [f2(h.pr)+' in/hr','Sprinkler rate ('+h.basis+'), DU '+h.du.toFixed(2)],
-  [Math.round(m)+' min'+(g?' · '+num(g)+' gal':''),t.why==='water'?'Run time today':R.next?'Next run time':'Run time at the water-now line']
+  [Math.round(m)+' min'+(g?' · '+num(g)+' gal':''),t.why==='water'?(now?'Run time today':'Run time that day'):R.next?'Next run time':'Run time at the water-now line']
  ].map(x=>`<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
- renderNow(R,V);renderDelay(R);renderTank(R,V);renderPlan(R);renderZones(T);renderSide(R);renderWater();renderWx7(R);renderLists(R);renderMonths(R)}
+ renderNow(R,V);renderDelay(R);renderTank(R,V);renderPlan(R);renderZones(R);renderSide(R);renderWater();renderWx7(R);renderLists(R);renderMonths(R)}
 function renderNow(R,V){const{h,z,today:t,wb}=R,c=cycles(h,z,runMin(h,h.RAW)),items=[];
  if(t.why==='off'){const dry=t.pre>h.RAW,mild=wb.filter(o=>o.n>=R.T&&o.n<R.T+7&&o.src!=='n'&&o.tx>45&&o.tn>25);
   items.push(['Off season','Watering season here runs '+seasonText(R.P)+'. The tank keeps counting rain and plant use over winter.']);
@@ -480,24 +505,24 @@ function renderNow(R,V){const{h,z,today:t,wb}=R,c=cycles(h,z,runMin(h,h.RAW)),it
  if(!items.length)items.push(['Water deep, not often','Watering only when the tank reaches the red line, then refilling it, grows deeper roots than a little every day.']);
  $('#nowbox').innerHTML='<h3>Good to know</h3><ul>'+items.map(x=>`<li><b>${esc(x[0])}</b><small>${esc(x[1])}</small></li>`).join('')+'</ul>'}
 function seasonText(P){const fr=frost(W.clim),y=2001,a=P.on?d2n(y+P.on.slice(4)):d2n(y+'-01-01')+fr.spring,b=P.off?d2n(y+P.off.slice(4)):d2n(y+'-01-01')+fr.fall-2;return fmt(a)+' to '+fmt(b)}
-function renderDelay(R){const P=R.P;$('#delay').innerHTML=P.pause&&d2n(P.pause)>=R.T?`<button type="button" class="sec" data-delay="0">Cancel rain delay</button>`:`<span class="help" style="align-self:center">Rain delay:</span><button type="button" class="sec" data-delay="1">1 day</button><button type="button" class="sec" data-delay="2">2 days</button><button type="button" class="sec" data-delay="3">3 days</button>`}
+function renderDelay(R){const P=R.P;if(R.T!==R.pf){$('#delay').innerHTML='';return}$('#delay').innerHTML=P.pause&&d2n(P.pause)>=R.T?`<button type="button" class="sec" data-delay="0">Cancel rain delay</button>`:`<span class="help" style="align-self:center">Rain delay:</span><button type="button" class="sec" data-delay="1">1 day</button><button type="button" class="sec" data-delay="2">2 days</button><button type="button" class="sec" data-delay="3">3 days</button>`}
 function renderTank(R,V){const{h,today:t}=R,f=clamp(1-t.pre/h.TAW,0,1);$('#tfill').style.height=(f*100)+'%';$('#traw').style.bottom=((1-h.RAW/h.TAW)*100)+'%';
- $('#tankt').innerHTML=`<p class="big">${Math.round(f*100)}%</p><p><b>${f2(h.TAW-t.pre)} in</b> of usable water left in the top ${+R.z.depth||h.Pl[2]} in of ${esc(h.S[0].toLowerCase())}.</p><p class="help">Red dashes: water-now line at ${100-(+R.z.mad||50)}% left.</p>`}
-function renderPlan(R){const{h,z,wb,T}=R,P=R.P,days=P.days||ALLD,d=wb.filter(o=>o.n>=T&&o.n<T+16);
+ $('#tankt').innerHTML=`<p class="big">${Math.round(f*100)}%</p><p><b>${f2(h.TAW-t.pre)} in</b> of usable water left in the top ${+R.z.depth||h.Pl[2]} in of ${esc(h.S[0].toLowerCase())}${R.T===R.pf?'':' on the morning of '+esc(fmtW(R.T))}.</p><p class="help">Red dashes: water-now line at ${100-(+R.z.mad||50)}% left.</p>`}
+function renderPlan(R){const{h,z,wb,T,pf}=R,P=R.P,days=P.days||ALLD,d=wb.filter(o=>o.n>=T&&o.n<T+16);$('#planH').textContent=T===pf?'Watering plan, next 16 days':'16 days from '+fmtW(T)+(T<pf?' (past days show what was logged)':'');
  $('#planSub').textContent=`Watering days: ${days.every(Boolean)?'every day':WD.filter((_,i)=>days[i]).join(', ')}. Season ${seasonText(P)}. Minutes include the scheduling multiplier (×${h.SM.toFixed(2)}).`;
  $('#plan').innerHTML=d.map(o=>{let c='',i='',s='';if(o.why==='water'){const m=runMin(h,o.net),cy=cycles(h,z,m);c='w';i=Math.round(m)+'′';s=cy.n>1?cy.n+'×'+cy.each+' min':'water'}
-  else if(o.n===T&&o.I>0){c='w';i='✓';s='watered'}
+  else if(o.I>0){c='w';i='✓';s='watered'}
   else if(o.why==='freeze'){c='f';i='❄';s='freeze'}
-  else if(o.p>.05&&(o.pp==null||o.pp>=40)&&o.src!=='n'){c='r';i=f2(o.p)+'″';s=(o.pp!=null?o.pp+'% ':'')+'rain'}
+  else if(o.p>.05&&(o.n<=pf||o.pp==null||o.pp>=40)&&o.src!=='n'){c='r';i=f2(o.p)+'″';s=(o.pp!=null?o.pp+'% ':'')+'rain'}
   else if(o.why==='off'||o.why==='notday'||o.why==='paused'){c='x';i='–';s=o.why==='off'?'off':o.why==='paused'?'delay':'off day'}
   else{i='–';s='ok'}
-  return`<div class="pd ${c}${o.n===T?' t':''}${o.src==='n'?' x':''}" title="${esc(fmtW(o.n))}"><b>${WD[D(o.n).getUTCDay()]}</b>${D(o.n).getUTCDate()}<i>${i}</i>${esc(s)}<br><span class="help">${Math.round(100*(1-o.Dr/h.TAW))}% left</span></div>`}).join('')}
-function renderZones(T){const z0=zone(),P=propOf(z0),zs=ST.zones.filter(z=>z.prop===P.id);$('#zgH').textContent='All zones at '+P.name;
- $('#zgrid').innerHTML=zs.map(z=>{const R=run(z,P,W,T),V=verdict(R),f=clamp(1-R.today.pre/R.h.TAW,0,1);return`<button type="button" class="zc${z.id===z0.id?' on':''}" data-z="${esc(z.id)}"><h3>${esc(z.name)}</h3><small>${esc(R.h.Pl[0])} · ${esc(R.h.H[0])}</small><div class="m"><span style="width:${(f*100).toFixed(0)}%"></span></div><small>${Math.round(f*100)}% of usable water left</small><div class="v ${V.cls}">${esc(V.v)}</div><small>${R.next&&R.today.why!=='water'?'Next: '+esc(fmtW(R.next.n))+', '+Math.round(runMin(R.h,R.next.net))+' min':esc(R.today.why==='water'?'Today':'No watering planned in 16 days')}</small></button>`}).join('')}
-function renderSide(R){const{wb,T,h}=R,sum=(k,a,b)=>wb.filter(o=>o.n>=a&&o.n<b).reduce((s,o)=>s+o[k],0),s=R.s;
+  return`<div class="pd ${c}${o.n===T?' t':''}${o.n<pf?' x':''}${o.src==='n'?' x':''}" title="${esc(fmtW(o.n))}"><b>${WD[D(o.n).getUTCDay()]}</b>${D(o.n).getUTCDate()}<i>${i}</i>${esc(s)}<br><span class="help">${Math.round(100*(1-o.Dr/h.TAW))}% left</span></div>`}).join('')}
+function renderZones(R0){const T=R0.T,z0=zone(),P=propOf(z0),zs=ST.zones.filter(z=>z.prop===P.id);$('#zgH').textContent='All zones at '+P.name+(T===R0.pf?'':', '+fmtW(T));
+ $('#zgrid').innerHTML=zs.map(z=>{const R=run(z,P,W,T,R0.pf,R0.wb[R0.wb.length-1].n),V=verdict(R),f=clamp(1-R.today.pre/R.h.TAW,0,1);return`<button type="button" class="zc${z.id===z0.id?' on':''}" data-z="${esc(z.id)}"><h3>${esc(z.name)}</h3><small>${esc(R.h.Pl[0])} · ${esc(R.h.H[0])}</small><div class="m"><span style="width:${(f*100).toFixed(0)}%"></span></div><small>${Math.round(f*100)}% of usable water left</small><div class="v ${V.cls}">${esc(V.v)}</div><small>${R.next&&R.today.why!=='water'?'Next: '+esc(fmtW(R.next.n))+', '+Math.round(runMin(R.h,R.next.net))+' min':esc(R.today.why==='water'?(T===R0.pf?'Today':fmtW(T)):T<R0.pf?' ':'No watering planned in 16 days')}</small></button>`}).join('')}
+function renderSide(R){const{wb,T,h}=R,sum=(k,a,b)=>wb.filter(o=>o.n>=a&&o.n<b).reduce((s,o)=>s+(k==='I'?o.I+o.Ip:o[k]),0),s=R.s;
  $('#wside').innerHTML=`<dl class="dl"><dt>Root zone holds</dt><dd>${f2(h.TAW)} in</dd><dt>Soil holds per foot</dt><dd>${f2(h.awc)} in</dd><dt>Landscape coefficient</dt><dd>${h.KL.toFixed(2)}</dd><dt>Plant use, last 7 days</dt><dd>${f2(sum('eta',T-7,T))} in</dd><dt>Rain, last 7 days</dt><dd>${f2(sum('p',T-7,T))} in</dd><dt>Watering, last 7 days</dt><dd>${f2(sum('I',T-7,T))} in</dd><dt>Since ${fmt(s)}: rain</dt><dd>${f2(sum('p',s,T))} in</dd><dt>Since ${fmt(s)}: plant use</dt><dd>${f2(sum('eta',s,T))} in</dd><dt>Since ${fmt(s)}: watering</dt><dd>${f2(sum('I',s,T))} in</dd><dt>Ran off the surface</dt><dd>${f2(sum('Q',s,T))} in</dd><dt>Drained below roots</dt><dd>${f2(sum('dp',s,T))} in</dd><dt>Scheduling multiplier</dt><dd>×${h.SM.toFixed(2)}</dd><dt>Soil intake limit</dt><dd>${f2(h.maxpr)} in/hr</dd></dl>`;
- $('#wSub').textContent=`Tank counted from ${fmtY(s)}, assumed full then unless you checked the soil. The shaded part after today uses the forecast.`}
-function renderWater(){if(!CUR)return;const svg=$('#wsvg'),R=CUR,T=R.T,wb=R.wb.filter(o=>view==='long'||o.n>=T-42);if(!wb.length){svg.innerHTML='';return}const TAW=R.h.TAW,RAW=R.h.RAW;
+ $('#wSub').textContent=`Tank counted from ${fmtY(s)}, assumed full then unless you checked the soil. The shaded part after today uses the forecast for 16 days, then normal weather, and assumes you follow the plan.`+(T===R.pf?'':` Figures on the right are for the 7 days before ${fmtW(T)}.`)}
+function renderWater(){if(!CUR)return;const svg=$('#wsvg'),R=CUR,T=R.T,rt=R.pf,wb=R.wb.filter(o=>view==='long'?o.n<=Math.max(T,rt)+16:o.n>=T-42&&o.n<=T+16);if(!wb.length){svg.innerHTML='';return}const TAW=R.h.TAW,RAW=R.h.RAW;
  const Wd=svg.clientWidth,H=svg.clientHeight,m={l:48,r:12,t:14,b:100},rain=46,cw=Wd-m.l-m.r,ch=H-m.t-m.b,n0=wb[0].n,n1=Math.max(wb[wb.length-1].n,n0+1);
  const x=n=>m.l+(n-n0)/(n1-n0)*cw,mx=TAW*1.08,y=v=>m.t+ch-v/mx*ch,ry=H-26,rs=v=>Math.min(rain,v/1.5*rain);
  const path=f=>wb.map((o,i)=>(i?'L':'M')+x(o.n).toFixed(1)+' '+y(f(o)).toFixed(1)).join('');
@@ -506,23 +531,24 @@ function renderWater(){if(!CUR)return;const svg=$('#wsvg'),R=CUR,T=R.T,wb=R.wb.f
  let mt='';if(view==='long'){const d0=D(n0);for(let k=0;k<16;k++){const n=Math.round(Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+k+1,1)/DAY);if(n>n1)break;if(Wd<520&&k%2)continue;mt+=`<line x1="${x(n)}" x2="${x(n)}" y1="${m.t}" y2="${ry}" stroke="var(--line)"/><text x="${x(n)+3}" y="${H-8}">${MON[D(n).getUTCMonth()]}</text>`}}
  else{let k=0;for(let n=n0;n<=n1;n++){if(D(n).getUTCDay()!==1)continue;if(Wd<560&&k++%2)continue;mt+=`<line x1="${x(n)}" x2="${x(n)}" y1="${m.t}" y2="${ry}" stroke="var(--line)"/><text x="${x(n)+3}" y="${H-8}">${fmt(n)}</text>`}}
  const bw=Math.max(1.5,cw/(n1-n0)*.7);const bars=wb.map(o=>(o.p>.02?`<rect x="${x(o.n)-bw/2}" y="${ry-rs(o.p)}" width="${bw}" height="${rs(o.p)}" fill="var(--h2o)" opacity=".55"/>`:'')+(o.I>0?`<rect x="${x(o.n)-bw/2}" y="${ry-rs(o.p)-rs(o.I)}" width="${bw}" height="${rs(o.I)}" fill="var(--grn)"/>`:'')+(o.Ip>0?`<rect x="${x(o.n)-bw/2}" y="${ry-rs(o.p)-rs(o.Ip)}" width="${bw}" height="${rs(o.Ip)}" fill="url(#hatch)" stroke="var(--grn)"/>`:'')).join('');
- const fx=x(clamp(T,n0,n1));
- svg.innerHTML=`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="var(--grn)"/></pattern></defs>${g}${mt}<path d="${area(()=>TAW)}" fill="var(--soilf)" stroke="var(--soil)" stroke-width="1.5"/><path d="${area(o=>TAW-o.Dr)}" fill="var(--h2o)" opacity=".85"/><path d="${path(()=>TAW-RAW)}" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="6 4"/>${T<n1?`<rect x="${fx}" y="${m.t}" width="${x(n1)-fx}" height="${ch}" fill="var(--bg)" opacity=".45"/>`:''}<line x1="${m.l}" x2="${Wd-m.r}" y1="${ry}" y2="${ry}" stroke="var(--mut)"/>${bars}<text x="${m.l}" y="${ry-rain-4}">Rain and watering (bar height up to 1.5 in)</text><line x1="${fx}" x2="${fx}" y1="${m.t}" y2="${ry}" stroke="var(--ink)" stroke-width="2"/><text x="${fx+(fx>Wd-120?-6:6)}" y="${m.t+14}" text-anchor="${fx>Wd-120?'end':'start'}" style="fill:var(--ink);font-weight:600">Today</text>`}
-function renderWx7(R){const{h,z,wb,T}=R,r=wb.filter(o=>o.n>=T&&o.n<T+7&&o.src!=='n');
- $('#wx7').innerHTML=r.length?`<table><thead><tr><th>Day</th><th>High °F</th><th>Low °F</th><th>Rain in</th><th>Chance</th><th>Wind mph</th><th>Ref. ET in</th><th>Plant use in</th><th>Plan</th></tr></thead><tbody>${r.map(o=>{const pl=o.why==='water'?Math.round(runMin(h,o.net))+' min':o.n===T&&o.I>0?'watered':{freeze:'hold, freeze',rain:'skip, rain',off:'off season',paused:'rain delay',notday:'not a watering day'}[o.why]||'–';return`<tr${o.n===T?' class="now"':''}><td>${o.n===T?'Today':fmtW(o.n)}</td><td>${Math.round(o.tx)}</td><td>${Math.round(o.tn)}</td><td>${f2(o.p)}</td><td>${o.pp==null?'–':o.pp+'%'}</td><td>${o.wd==null?'–':Math.round(o.wd)}</td><td>${f2(o.et)}</td><td>${f2(o.etc)}</td><td>${pl}</td></tr>`}).join('')}</tbody></table>`:'<p class="sub">No forecast available right now.</p>'}
+ const fx=x(clamp(T,n0,n1)),rx=x(clamp(rt,n0,n1)),lab=T===rt?'Today':fmt(T);
+ svg.innerHTML=`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="var(--grn)"/></pattern></defs>${g}${mt}<path d="${area(()=>TAW)}" fill="var(--soilf)" stroke="var(--soil)" stroke-width="1.5"/><path d="${area(o=>TAW-o.Dr)}" fill="var(--h2o)" opacity=".85"/><path d="${path(()=>TAW-RAW)}" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="6 4"/>${rt<n1?`<rect x="${rx}" y="${m.t}" width="${x(n1)-rx}" height="${ch}" fill="var(--bg)" opacity=".45"/>`:''}${T!==rt&&rt>=n0&&rt<=n1?`<line x1="${rx}" x2="${rx}" y1="${m.t}" y2="${ry}" stroke="var(--mut)" stroke-dasharray="3 3"/>`:''}<line x1="${m.l}" x2="${Wd-m.r}" y1="${ry}" y2="${ry}" stroke="var(--mut)"/>${bars}<text x="${m.l}" y="${ry-rain-4}">Rain and watering (bar height up to 1.5 in)</text><line x1="${fx}" x2="${fx}" y1="${m.t}" y2="${ry}" stroke="var(--ink)" stroke-width="2"/><text x="${fx+(fx>Wd-120?-6:6)}" y="${m.t+14}" text-anchor="${fx>Wd-120?'end':'start'}" style="fill:var(--ink);font-weight:600">${lab}</text>`}
+function renderWx7(R){const{h,z,wb,T,pf}=R,r=wb.filter(o=>o.n>=T&&o.n<T+7&&o.src!=='n');$('#wx7H').textContent=T===pf?'Next 7 days':'7 days from '+fmtW(T);
+ $('#wx7').innerHTML=r.length?`<table><thead><tr><th>Day</th><th>High °F</th><th>Low °F</th><th>Rain in</th><th>Chance</th><th>Wind mph</th><th>Ref. ET in</th><th>Plant use in</th><th>Plan</th></tr></thead><tbody>${r.map(o=>{const pl=o.why==='water'?Math.round(runMin(h,o.net))+' min':o.I>0?'watered':{freeze:'hold, freeze',rain:'skip, rain',off:'off season',paused:'rain delay',notday:'not a watering day'}[o.why]||'–';return`<tr${o.n===T?' class="now"':''}><td>${o.n===pf?'Today':fmtW(o.n)}</td><td>${Math.round(o.tx)}</td><td>${Math.round(o.tn)}</td><td>${f2(o.p)}</td><td>${o.pp==null?'–':o.pp+'%'}</td><td>${o.wd==null?'–':Math.round(o.wd)}</td><td>${f2(o.et)}</td><td>${f2(o.etc)}</td><td>${pl}</td></tr>`}).join('')}</tbody></table>`:(T>pf+9?'<p class="sub">The forecast covers only the 16 days after today. Later days use normal weather, so there is no daily table for them.</p>':'<p class="sub">No forecast available right now.</p>')}
 function renderLists(R){const z=R.z;
  $('#iList').innerHTML=(z.log||[]).map((e,i)=>({e,i})).sort((a,b)=>a.e.d<b.e.d?1:-1).slice(0,40).map(({e,i})=>`<li><span>${fmtY(d2n(e.d))}: <b>${e.min?Math.round(e.min)+' min, ':''}${f2(e.in)} in</b></span><button type="button" class="lnk" data-rm="${i}">Remove</button></li>`).join('')||'<li><span class="help">Nothing logged yet.</span></li>';
  $('#cList').innerHTML=(z.chk||[]).map((e,i)=>({e,i})).sort((a,b)=>a.e.d<b.e.d?1:-1).map(({e,i})=>`<li><span>${fmtY(d2n(e.d))}: <b>${Math.round(e.pct)}% full</b></span><button type="button" class="lnk" data-rc="${i}">Remove</button></li>`).join('')||'<li><span class="help">No soil checks. The tank is assumed full on '+fmtY(R.s)+'.</span></li>';
- if(!$('#iDate').value)$('#iDate').value=n2d(R.T);if(!$('#cDate').value)$('#cDate').value=n2d(R.T);
+ if(!$('#iDate').value)$('#iDate').value=n2d(R.pf);if(!$('#cDate').value)$('#cDate').value=n2d(R.pf);
  if(!$('#iAmt').value){const m=R.today.why==='water'?runMin(R.h,R.today.net):runMin(R.h,R.h.RAW);$('#iAmt').value=Math.round(m)}}
-function renderMonths(R){const{wb,T,h}=R,mn=monthNormals(W.clim),rows={};wb.filter(o=>o.n<=T).forEach(o=>{const d=D(o.n),k=d.getUTCFullYear()*12+d.getUTCMonth(),r=rows[k]||(rows[k]={k,p:0,et:0,etc:0,eta:0,I:0,Q:0,dp:0,days:0});r.p+=o.p;r.et+=o.et;r.etc+=o.etc;r.eta+=o.eta;r.I+=o.I;r.Q+=o.Q;r.dp+=o.dp;r.days++});
+function renderMonths(R){const{wb,T,h}=R,mn=monthNormals(W.clim),rows={};wb.filter(o=>o.n<=Math.min(T,R.pf)).forEach(o=>{const d=D(o.n),k=d.getUTCFullYear()*12+d.getUTCMonth(),r=rows[k]||(rows[k]={k,p:0,et:0,etc:0,eta:0,I:0,Q:0,dp:0,days:0});r.p+=o.p;r.et+=o.et;r.etc+=o.etc;r.eta+=o.eta;r.I+=o.I;r.Q+=o.Q;r.dp+=o.dp;r.days++});
  const L=Object.values(rows).sort((a,b)=>a.k-b.k),tot=k=>L.reduce((s,r)=>s+r[k],0);
  $('#moSub').textContent=`Since ${fmtY(R.s)}. Normal rain is the 10-year average for the month. Gallons use this zone's area.`;
  $('#months').innerHTML=`<table><thead><tr><th>Month</th><th>Rain in</th><th>Normal rain</th><th>Ref. ET in</th><th>Plant need in</th><th>Watered in</th><th>Gallons</th><th>Ran off or drained</th></tr></thead><tbody>${L.map(r=>{const mo=r.k%12,nm=mn?mn[mo]:null;return`<tr><td>${MON[mo]} ${Math.floor(r.k/12)}${r.days<28?' ('+r.days+' days)':''}</td><td>${f2(r.p)}</td><td>${nm?f2(nm.p/25.4):'–'}</td><td>${f2(r.et)}</td><td>${f2(r.etc)}</td><td>${f2(r.I)}</td><td>${h.area?num(r.I*h.area*.6233):'–'}</td><td>${f2(r.Q+r.dp)}</td></tr>`}).join('')}<tr class="now"><td>Total</td><td>${f2(tot('p'))}</td><td></td><td>${f2(tot('et'))}</td><td>${f2(tot('etc'))}</td><td>${f2(tot('I'))}</td><td>${h.area?num(tot('I')*h.area*.6233):'–'}</td><td>${f2(tot('Q')+tot('dp'))}</td></tr></tbody></table>`}
 
 /* ---------- loading ---------- */
 const NOFETCH='Could not reach the weather service, so this shows an estimate from typical weather. Check the internet connection. (Inside the Claude preview, outside lookups are blocked; open the hosted app or the downloaded index.html in Chrome, Edge, Safari or Firefox instead.)';
-async function load(){const z=zone(),P=propOf(z);
+let lastP=null;
+async function load(){const z=zone(),P=propOf(z);if(P.id!==lastP){viewN=null;lastP=P.id}
  $('#zsel').innerHTML=ST.props.map(p=>`<optgroup label="${esc(p.name)}">${ST.zones.filter(x=>x.prop===p.id).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('');$('#zsel').value=z.id;
  if(P.demo){W=demoWx(P);const T=d2n(P.asOf);ST.zones.filter(x=>x.demo&&x.prop===P.id&&!x.logMade).forEach(x=>{x.log=[];const R=run(x,P,W,T,startOf(T));x.log=R.wb.filter(o=>o.n<T&&o.Ip>0&&o.n%5!==0).map(o=>{const m=Math.round(runMin(R.h,o.net));return{d:n2d(o.n),min:m,in:+(m*R.h.pr/60).toFixed(3)}});x.logMade=true});msg('The sample yard uses made-up summer weather so you can see how the dashboard works. Add your own zone with New zone.')}
  else{const c=LS.get('irrdash-wx-'+P.id);W=c&&c.key===wkey(P)?c:null;
@@ -596,6 +622,16 @@ $('#fImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j
  const okP=j.props.filter(p=>p&&typeof p.id==='string'&&typeof p.lat==='number'&&typeof p.lon==='number'),okZ=j.zones.filter(z=>z&&typeof z.id==='string'&&okP.some(p=>p.id===z.prop));if(!okZ.length)throw 0;
  ST={props:okP,zones:okZ,active:okZ[0].id};save();$('#impOut').textContent=`Loaded ${okZ.length} zone(s) at ${okP.length} property(ies).`;load()}catch(x){$('#impOut').textContent='That file is not an Irrigation Dashboard backup.'}e.target.value=''};
 $('#refs').innerHTML=SK.map(k=>`<li>${esc(SRC[k])}</li>`).join('');
+{const sl=$('#asof');let raf=0;
+ const go=()=>{raf=0;const P=propOf(zone());viewN=spanOf(P)[0]+(+sl.value);render()};
+ const later=()=>{if(!raf)raf=requestAnimationFrame(go)};
+ sl.addEventListener('input',later);sl.addEventListener('change',later);
+ const fromX=e=>{const r=sl.getBoundingClientRect(),v=Math.round(clamp((e.clientX-r.left-15)/Math.max(1,r.width-30),0,1)*sl.max);if(+sl.value!==v){sl.value=v;later()}};
+ sl.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;fromX(e);try{sl.setPointerCapture(e.pointerId)}catch(x){}});
+ sl.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'&&sl.hasPointerCapture&&sl.hasPointerCapture(e.pointerId))fromX(e)});
+ const step=d=>{sl.value=clamp(+sl.value+d,0,+sl.max);later()};
+ $('#bPrev').onclick=()=>step(-1);$('#bNext').onclick=()=>step(1);
+ $('#bToday').onclick=()=>{viewN=null;render()};}
 const ro=new ResizeObserver(()=>renderWater());ro.observe($('#wfig'));
 load();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
