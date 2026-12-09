@@ -30,7 +30,7 @@ A zone-by-zone landscape irrigation scheduler for homeowners and grounds keepers
 - `vMAJOR.MIDDLE.MINOR`. The version string lives in two places, bump together: `README.md` title and the footer line in `index.html` ("Irrigation Dashboard vX.Y.Z"). The legacy `et_dashboard.py` footer stays at its last Streamlit version.
 - When `index.html` changes in a way that matters offline, also bump the cache name `irrdash-vN` in `sw.js`.
 - `MAJOR` is bumped by the owner by hand; `MIDDLE` = version branch (`v0.41`); `MINOR` = patches within the branch.
-- **Shipped** on `main`: web app **v0.41.1** (PR #16, Dec 2026). **In development:** branch `claude/project-thread-fl8twi`, **v0.41.2** (UI test fixes: Crop Dashboard link, log limits, backup note).
+- **Shipped** on `main`: web app **v0.41.2** (PR #17, Dec 2026). **In development:** branch `claude/project-thread-y6hxtf`, **v0.41.3** (hidden form fields were showing because CSS overrode `hidden`; a soil check dated today now shows in today's tank).
 - When bumping, update only the two live declarations plus this line; leave historical mentions alone.
 
 ## Git / Push Workflow

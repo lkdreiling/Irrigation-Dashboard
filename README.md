@@ -1,4 +1,4 @@
-# 🌱 Irrigation Dashboard v0.41.2
+# 🌱 Irrigation Dashboard v0.41.3
 
 Irrigation Dashboard tells you, zone by zone, **whether to water today and how many minutes to set on the controller**. It keeps a daily soil-water "tank" for each zone from your soil, what is planted, your sprinklers and the local weather, and plans the next 16 days around your watering days, the rain forecast and freezes.
 
