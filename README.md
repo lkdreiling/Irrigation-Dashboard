@@ -1,4 +1,4 @@
-# 🌱 Irrigation Dashboard v0.41.3
+# 🌱 Irrigation Dashboard v0.5.0
 
 Irrigation Dashboard tells you, zone by zone, **whether to water today and how many minutes to set on the controller**. It keeps a daily soil-water "tank" for each zone from your soil, what is planted, your sprinklers and the local weather, and plans the next 16 days around your watering days, the rain forecast and freezes.
 
@@ -14,9 +14,10 @@ Once GitHub Pages is turned on for this repository, open **https://lkdreiling.gi
    * **Area and flow:** square feet and GPM, with a water-meter helper to find the GPM.
    * **Catch-can test** (most accurate): your can readings give the zone's real rate and distribution uniformity (DU).
 3. **Read the page:** today's answer (water, skip, hold off for a freeze, off season), the minutes to set and how to split them into cycles, the 16-day plan, cards for every zone at the property, the soil-water chart, the next 7 days of weather, and a month-by-month table for the year.
-4. **Keep it honest:** log what you ran (minutes or inches), and enter a soil check (feel or moisture meter) whenever you dig. The tank resets to what you found.
-5. **Rain delay:** pause the plan for 1 to 3 days with one tap.
-6. **Backup:** download a backup file and load it on another device (bottom of the page).
+4. **Move through the days:** drag the **Viewing** slider at the top (or tap ‹ › for one day) to see the root-zone tank, the plan and every zone card on any day from March 1 to the end of the year. Past days show what happened with your logged watering; later days use the forecast, then normal weather, and assume you follow the plan. **Today** jumps back.
+5. **Keep it honest:** log what you ran (minutes or inches), and enter a soil check (feel or moisture meter) whenever you dig. The tank resets to what you found.
+6. **Rain delay:** pause the plan for 1 to 3 days with one tap.
+7. **Backup:** download a backup file and load it on another device (bottom of the page).
 
 ### 📱 Install as an app
 
