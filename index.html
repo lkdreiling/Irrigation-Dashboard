@@ -117,6 +117,7 @@ th{font-weight:600;color:var(--mut);font-size:14px}
 td{font-variant-numeric:tabular-nums}
 tr.now td{font-weight:600}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}
+[hidden]{display:none!important}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .row>div{display:grid;gap:4px}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;max-width:900px}
@@ -285,7 +286,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
     <div class="row"><button type="button" class="sec" id="bExp">Download backup</button><label class="sec" for="fImp" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;cursor:pointer">Load a backup</label><input id="fImp" type="file" accept=".json,application/json" hidden></div>
     <p class="help" id="impOut"></p>
   </details>
-  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.41.2</p>
+  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.41.3</p>
 </div></section>
 </main>
 
@@ -422,7 +423,7 @@ function run(z,P,Wx,T,pf){if(pf==null)pf=T;const h=hyd(z),N=normals(Wx.clim),s=s
  const Sx=1000/h.cn-10,runoff=Pi=>Pi>.2*Sx?(Pi-.2*Sx)**2/(Pi+.8*Sx):0;
  const effRain=r=>r.p-runoff(r.p);
  let Dr=0;const wb=[];
- for(let i=0;i<rows.length;i++){const r=rows[i],n=r.n,etc=r.et*h.KL,pre=Dr;
+ for(let i=0;i<rows.length;i++){const r=rows[i],n=r.n,etc=r.et*h.KL;if(chk[n]!=null)Dr=h.TAW*(1-chk[n]/100);const pre=Dr;
   const season=inSeason(P,Wx.clim,n),allowed=!!days[D(n).getUTCDay()],paused=n<=pause;
   let I=irr[n]||0,Ip=0,why='',net=0;
   if(n>=pf&&season&&!paused&&allowed&&!I){let gap=1;while(gap<7&&!days[D(n+gap).getUTCDay()])gap++;
@@ -434,7 +435,6 @@ function run(z,P,Wx,T,pf){if(pf==null)pf=T;const h=hyd(z),N=normals(Wx.clim),s=s
   else if(n>=T&&!season)why='off';else if(n>=T&&paused)why='paused';else if(n>=T&&!allowed)why='notday';
   const Q=runoff(r.p),ks=Dr>h.RAW?Math.max(0,(h.TAW-Dr)/(h.TAW-h.RAW)):1,eta=ks*etc;
   Dr=Dr-(r.p-Q)-I-Ip+eta;let dp=0;if(Dr<0){dp=-Dr;Dr=0}if(Dr>h.TAW)Dr=h.TAW;
-  if(chk[n]!=null)Dr=h.TAW*(1-chk[n]/100);
   wb.push({n,src:r.src,tx:r.tx,tn:r.tn,et:r.et,pp:r.pp,wd:r.wd,p:r.p,Q,I,Ip,net,why,pre,Dr,etc,eta,ks,dp,season})}
  const today=wb.find(o=>o.n===T)||wb[wb.length-1],next=wb.find(o=>o.n>T&&o.why==='water');
  return{z,P,h,s,T,wb,today,next}}

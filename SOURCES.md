@@ -36,7 +36,7 @@ Everything the web app (`index.html`, v0.41+) calculates, where each number come
 ## Model, step by step
 
 1. **Tank size.** TAW (in) = (FC − PWP) × 12 × root depth (in) ÷ 12. RAW = TAW × chosen depletion (30–60%, default 50%).
-2. **Daily balance** from March 1 (tank assumed full): Dr = Dr − (rain − runoff) − irrigation + ETc × Ks, kept between 0 and TAW; water above full is counted as drainage. A soil check sets Dr = TAW × (1 − % full).
+2. **Daily balance** from March 1 (tank assumed full): Dr = Dr − (rain − runoff) − irrigation + ETc × Ks, kept between 0 and TAW; water above full is counted as drainage. A soil check sets Dr = TAW × (1 − % full) at the start of its day (so a check entered today shows in today's tank and answer; v0.41.3).
 3. **ETc** = ET₀ × plant factor × sun/heat factor (0.8 shade, 0.9 part shade, 1.0 sun, 1.2 hot spot).
 4. **Sprinkler rate.** Typical heads: fixed spray 2.4 GPM full-circle at 12 ft (1.6 in/hr; matches Rain Bird 12F/12-VAN and Hunter 12A at square spacing), rotary nozzles 2.52 GPM at 21.6 ft (0.52 in/hr), rotors 6.7 GPM at 37 ft (0.47 in/hr). v0.41.0 used a spray average of 2.8 GPM at 10.5 ft (2.4 in/hr), which cut spray run times by about a third. Head count: area = heads × radius² × 0.5, flow = heads × GPM × 0.5 (0.5 = the average head counted as a half circle; Claude's assumption, which changes area and gallons only), PR = 96.25 × GPM ÷ area. Drip: plants × footprint, 0.6 GPH per sq ft. Area and flow: PR = 96.25 × GPM ÷ area. Catch-can: PR = average depth × 60 ÷ minutes; mL converted with 1 in³ = 16.387 mL over the can opening.
 5. **Typical DU without a test:** spray 0.55 and rotor 0.65 (Mecham "good"); rotary nozzles 0.65 (Claude's estimate, treated like rotors); drip 0.80 (Claude's estimate).
