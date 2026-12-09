@@ -14,6 +14,7 @@ Everything the web app (`index.html`, v0.41+) calculates, where each number come
 * **Costello, Matheny, Clark & Jones (2000).** Landscape Coefficient Method and WUCOLS III. KL = species × density × microclimate (microclimate 0.5–0.9 low, 1.0 average, 1.1–1.4 high).
 * **U.S. EPA WaterSense (2014).** Water Budget Approach v1.02. KL ranges, gallons = inches × sq ft × 0.6233.
 * **Saxton & Rawls (2006)**, SSSAJ 70:1569-1578. Field capacity and wilting point by texture class, Table 3 (2.5% organic matter). v0.41.1 switched to the published Table 3 values; the Streamlit app and v0.41.0 carried hand-adjusted numbers labelled as Saxton & Rawls, which held 15 to 35% less water in loam, silt loam, silt and the clays.
+  Own soil numbers: choosing "My own numbers" takes sand %, clay % and organic matter % (default 2.5, limited to 0 to 8) and computes field capacity and wilting point with the Saxton & Rawls (2006) equations (Table 1, eq. 1 and 2: the same study as the texture table, which matches these equations to within about 0.01). The USDA texture triangle names the class, which supplies the hydrologic soil group and the Hunter intake row (v0.6.1).
 * **Rawls, Brakensiek & Saxton (1982)**, Trans. ASAE 25:1316-1320, and **USDA SCS (1986) TR-55**. Hydrologic soil group by texture (App. A) and curve numbers for open space/lawns (Table 2-2a: good A39 B61 C74 D80; fair A49 B69 C79 D84).
 * **Hunter Industries, "Scheduling Irrigation" technical note.** Maximum precipitation rates by soil and slope (covered / bare), in/hr:
 

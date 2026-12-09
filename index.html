@@ -16,6 +16,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+.texrow{display:flex;flex-wrap:wrap;gap:8px 14px}.texrow label{flex:1 1 8em}.texrow input{width:100%}
+
 /* VOICE an irrigation tech's notebook for a homeowner or grounds keeper: plain words, a clear yes or no, the minutes to set
    IDEA a zone card from a controller door: what to run tonight, how long, and why
    PICTURE the root-zone tank, the 16-day watering plan strip, and the zone cards for the whole yard
@@ -182,6 +184,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
     <div><label for="zPlant">What is planted</label><select id="zPlant"></select></div>
     <div><label for="zMicro">Sun and heat</label><select id="zMicro"><option value="0.8">Mostly shade</option><option value="0.9">Part shade</option><option value="1" selected>Full sun</option><option value="1.2">Hot spot (south wall, next to paving)</option></select></div>
     <div><label for="zSoil">Soil texture</label><select id="zSoil"></select><span class="help">Not sure? Look it up on <a href="https://websoilsurvey.nrcs.usda.gov/" target="_blank" rel="noopener">Web Soil Survey</a>.</span></div>
+    <div class="full" id="texBox" hidden><div class="texrow"><label>Sand % <input id="tSa" type="number" min="0" max="100" step="1" inputmode="decimal"></label><label>Clay % <input id="tCl" type="number" min="0" max="100" step="1" inputmode="decimal"></label><label>Organic matter % <input id="tOm" type="number" min="0" max="8" step="0.1" value="2.5" inputmode="decimal"></label></div><p class="help" id="tOut"></p></div>
     <div><label for="zSlope">Slope</label><select id="zSlope"><option value="0">Flat or gentle (0 to 5%)</option><option value="1">Moderate (5 to 8%)</option><option value="2">Steep (8 to 12%)</option><option value="3">Very steep (over 12%)</option></select></div>
     <div class="chk"><input id="zCompact" type="checkbox"><label for="zCompact">Soil is compacted (new construction, heavy foot traffic)</label></div>
     <div><label for="zDepth">Root depth (inches)</label><input id="zDepth" type="number" min="2" max="36" step="1"><span class="help">Dig with a trowel and see where most roots stop. Filled in from the plant type.</span></div>
@@ -312,7 +315,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
     <div class="row"><button type="button" class="sec" id="bExp">Download backup</button><label class="sec" for="fImp" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;cursor:pointer">Load a backup</label><input id="fImp" type="file" accept=".json,application/json" hidden></div>
     <p class="help" id="impOut"></p>
   </details>
-  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.6.0</p>
+  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.6.1</p>
 </div></section>
 </main>
 
@@ -359,6 +362,11 @@ const SK=Object.keys(SRC);
 
 /* soils: name, field capacity, wilting point (m3/m3, Saxton and Rawls 2006 Table 3, 2.5% organic matter; v0.41.0 and the Streamlit app had hand-adjusted values), hydrologic group (TR-55 App. A), intake class */
 const SOILS={sand:['Sand',.10,.05,'A','cs'],lsand:['Loamy sand',.12,.05,'A','cs'],sloam:['Sandy loam',.18,.08,'A','sl'],loam:['Loam',.28,.14,'B','si'],siloam:['Silt loam',.31,.11,'B','si'],silt:['Silt',.30,.06,'B','si'],scl:['Sandy clay loam',.27,.17,'C','sic'],cloam:['Clay loam',.36,.22,'D','cl'],sicl:['Silty clay loam',.38,.22,'D','cl'],sc:['Sandy clay',.36,.25,'D','cl'],sic:['Silty clay',.41,.27,'D','cl'],clay:['Clay',.42,.30,'D','cl']};
+/* own texture (v-soil): sand, clay and organic matter % -> field capacity and wilting point by the Saxton and Rawls (2006) equations (Table 1, eq. 1 and 2), the same study as the table above; texture class by the USDA soil texture triangle, which also gives the hydrologic group and intake class */
+function texClass(sa,cl){const si=100-sa-cl;if(si+1.5*cl<15)return'sand';if(si+2*cl<30)return'lsand';if(cl>=40)return si>=40?'sic':sa>45?'sc':'clay';if(cl>=35&&sa>45)return'sc';if(cl>=27)return sa<=20?'sicl':sa<=45?'cloam':'scl';if(cl>=20&&sa>45&&si<28)return'scl';if(si>=80&&cl<12)return'silt';if(si>=50)return'siloam';if(cl>=7&&si>=28&&sa<=52)return'loam';return'sloam'}
+function srWater(sa,cl,om){const S=sa/100,C=cl/100,O=clamp(om,0,8),t15=-.024*S+.487*C+.006*O+.005*S*O-.013*C*O+.068*S*C+.031,t33=-.251*S+.195*C+.011*O+.006*S*O-.027*C*O+.452*S*C+.299;return[t33+1.283*t33*t33-.374*t33-.015,t15+.14*t15-.02]}
+const texOK=t=>!!t&&isFinite(t.sa)&&isFinite(t.cl)&&t.sa>=0&&t.cl>=0&&t.sa+t.cl<=100;
+function soilOf(x){const t=x&&x.tex;if(x&&x.soil==='own'&&texOK(t)){const b=SOILS[texClass(+t.sa,+t.cl)],w=srWater(+t.sa,+t.cl,t.om>=0&&t.om!==''&&t.om!=null?+t.om:2.5),r=b.slice();r[0]=b[0]+' (your numbers: '+Math.round(t.sa)+'% sand, '+Math.round(t.cl)+'% clay)';r[1]=w[0];r[2]=Math.min(w[1],w[0]-.01);if(/^[ABCD]$/.test(t.hg||''))r[3]=t.hg;return r}return SOILS[x&&x.soil]||SOILS.loam}
 /* maximum precipitation rate, in/hr, [covered ground by slope class 0-5,5-8,8-12,12+], [bare]  (Hunter Industries table) */
 const MAXPR={cs:[[2,2,1.5,1],[2,1.5,1,.5]],csc:[[1.75,1.25,1,.75],[1.5,1,.75,.4]],sl:[[1.75,1.25,1,.75],[1,.8,.6,.4]],slc:[[1.25,1,.75,.5],[.75,.5,.4,.3]],si:[[1,.8,.6,.4],[.5,.4,.3,.2]],sic:[[.6,.5,.4,.3],[.3,.25,.15,.1]],cl:[[.2,.15,.12,.1],[.15,.1,.08,.06]]};
 const COMPACT={cs:'csc',sl:'slc',si:'sic'};
@@ -430,7 +438,7 @@ const MNORM=new WeakMap();function monthNormals(clim){if(!clim)return null;if(MN
  const r=m.map(o=>({p:o.p/yrs.size,et:o.e?o.et/o.e*(o.c/yrs.size):null}));MNORM.set(clim,r);return r}
 
 /* ---------- zone hydraulics ---------- */
-function hyd(z){const S=SOILS[z.soil]||SOILS.loam,Pl=PLANTS[z.plant]||PLANTS.cturf,H=HEADS[z.head]||HEADS.spray;let area,flow,pr,du=H[3],basis;
+function hyd(z){const S=soilOf(z),Pl=PLANTS[z.plant]||PLANTS.cturf,H=HEADS[z.head]||HEADS.spray;let area,flow,pr,du=H[3],basis;
  if(z.mode==='audit'&&z.pr>0){pr=+z.pr;du=z.du>0?+z.du:du;area=z.area>0?+z.area:null;flow=area?pr*area/96.25:null;basis='catch-can test'}
  else if(z.mode==='adv'&&z.area>0&&z.flow>0){area=+z.area;flow=+z.flow;pr=96.25*flow/area;basis='area and flow'}
  else{const c=Math.max(1,+z.count||1);if(z.head==='drip'){area=c*(+z.psize||25);flow=area*DRIP_GPH_SQFT/60}else{area=c*H[2]*H[2]*ARC;flow=c*H[1]*ARC}pr=96.25*flow/area;basis='head count'}
@@ -512,7 +520,7 @@ function renderNow(R,V){const{h,z,today:t,wb}=R,c=cycles(h,z,runMin(h,h.RAW)),it
  if(t.why==='off'){const dry=t.pre>h.RAW,mild=wb.filter(o=>o.n>=R.T&&o.n<R.T+7&&o.src!=='n'&&o.tx>45&&o.tn>25);
   items.push(['Off season','Watering season here runs '+seasonText(R.P)+'. The tank keeps counting rain and plant use over winter.']);
   if(dry&&mild.length)items.push(['Dry winter: give trees, shrubs and lawn a drink','The soil is dry and '+fmtW(mild[0].n)+' should be above 40 °F. Hand-water at midday with no snow on the ground, about once or twice a month in dry spells (CSU Extension 7.211).']);}
- if(h.pr>h.maxpr)items.push(['Cycle and soak',`This zone puts down ${f2(h.pr)} in/hr; ${SOILS[z.soil][0].toLowerCase()}${z.compact?' (compacted)':''} on this slope takes about ${f2(h.maxpr)} in/hr. ${z.runoff>0?'Using your '+z.runoff+'-minute runoff time.':'Split long runs into cycles.'}`]);
+ if(h.pr>h.maxpr)items.push(['Cycle and soak',`This zone puts down ${f2(h.pr)} in/hr; ${soilOf(z)[0].toLowerCase()}${z.compact?' (compacted)':''} on this slope takes about ${f2(h.maxpr)} in/hr. ${z.runoff>0?'Using your '+z.runoff+'-minute runoff time.':'Split long runs into cycles.'}`]);
  if(h.flow&&h.flow>15)items.push(['High flow',`${h.flow.toFixed(1)} GPM is a lot for one zone; many homes cannot supply it. Check that heads are not running at low pressure.`]);
  const wind=wb.find(o=>o.n===R.T);if(wind&&wind.wd>15&&t.why==='water')items.push(['Windy',`Wind near ${Math.round(wind.wd)} mph today. Water at dawn when it is calm so spray lands where it should.`]);
  if(h.du<.6&&z.mode!=='audit')items.push(['Run a catch-can test',`Without a test the app assumes DU ${h.du.toFixed(2)}, which adds ${Math.round((h.SM-1)*100)}% to run times. Fixing low heads and testing often saves water.`]);
@@ -583,7 +591,7 @@ function parseReadings(txt){const L=String(txt).replace(/^﻿/,'').split(/\r?\n/
  return{days,soil,bad,rows}}
 function mergeReadings(P,res){const ob=P.obs=P.obs||{},lim=n2d(todayOf(P));let nd=0,ns=0;
  Object.entries(res.days).forEach(([d,o])=>{if(d>lim)return;const t=ob[d]=Object.assign({},ob[d]);['p','tx','tn','et'].forEach(k=>{if(o[k]!=null)t[k]=+o[k].toFixed(k==='tx'||k==='tn'?1:3)});nd++});
- res.soil.forEach(s=>{if(s.d>lim)return;const z=ST.zones.find(x=>x.prop===P.id&&x.name.trim().toLowerCase()===s.zone.toLowerCase());if(!z)return;const S=SOILS[z.soil]||SOILS.loam,pct=clamp((s.vwc/100-S[2])/(S[1]-S[2])*100,0,100);z.chk=(z.chk||[]).filter(e=>!(e.src==='sensor'&&e.d===s.d));z.chk.push({d:s.d,pct:Math.round(pct),src:'sensor'});ns++});
+ res.soil.forEach(s=>{if(s.d>lim)return;const z=ST.zones.find(x=>x.prop===P.id&&x.name.trim().toLowerCase()===s.zone.toLowerCase());if(!z)return;const S=soilOf(z),pct=clamp((s.vwc/100-S[2])/(S[1]-S[2])*100,0,100);z.chk=(z.chk||[]).filter(e=>!(e.src==='sensor'&&e.d===s.d));z.chk.push({d:s.d,pct:Math.round(pct),src:'sensor'});ns++});
  return{nd,ns}}
 let PIOK=false;
 async function pullPi(P){try{const r=await fetch('readings.csv',{cache:'no-store'});if(!r.ok)return null;const res=parseReadings(await r.text());if(!res)return null;const m=mergeReadings(P,res);save();return m}catch(e){return null}}
@@ -601,7 +609,12 @@ async function load(){const z=zone(),P=propOf(z);if(P.id!==lastP){viewN=null;las
  $('#iAmt').value='';$('#iDate').value='';$('#cDate').value='';$('#gDate').value='';render()}
 
 /* ---------- setup form ---------- */
-$('#zSoil').innerHTML=Object.entries(SOILS).map(([k,v])=>`<option value="${k}">${v[0]} (${((v[1]-v[2])*12).toFixed(2)} in per ft)</option>`).join('');
+/* own soil numbers in the form */
+function texRead(){if($('#zSoil').value!=='own')return null;const a=$('#tSa').value,c=$('#tCl').value,o=$('#tOm').value;const t={sa:+a,cl:+c,om:o===''?2.5:clamp(+o,0,8)};if(a===''||c===''||!texOK(t))return{bad:1};const d=$('#texBox').dataset;if(d.hg)t.hg=d.hg;if(d.src)t.src=d.src;if(d.note)t.note=d.note;return t}
+function texUpd(){const box=$('#texBox');box.hidden=$('#zSoil').value!=='own';if(box.hidden)return;const t=texRead();let s;if(!t||t.bad)s='Enter sand and clay as % of the soil (from a lab test or Web Soil Survey). They can add up to 100% at most; silt is the rest.';else{const r=soilOf({soil:'own',tex:t});s=`Silt ${Math.round(100-t.sa-t.cl)}%, so the texture class is ${SOILS[texClass(t.sa,t.cl)][0].toLowerCase()}. With ${t.om}% organic matter it holds about ${((r[1]-r[2])*12).toFixed(2)} in of usable water per foot (field capacity ${Math.round(r[1]*100)}%, wilting point ${Math.round(r[2]*100)}%, Saxton and Rawls equations).`}$('#tOut').textContent=s+(box.dataset.note?' '+box.dataset.note:'')}
+function texFill(t){const d=$('#texBox').dataset;delete d.hg;delete d.src;delete d.note;$('#tSa').value=t&&texOK(t)?t.sa:'';$('#tCl').value=t&&texOK(t)?t.cl:'';$('#tOm').value=t&&t.om!=null?t.om:2.5;if(t&&t.hg)d.hg=t.hg;if(t&&t.src)d.src=t.src;if(t&&t.note)d.note=t.note;texUpd()}
+$('#zSoil').addEventListener('change',texUpd);['tSa','tCl'].forEach(id=>$('#'+id).addEventListener('input',()=>{const d=$('#texBox').dataset;delete d.hg;delete d.src;delete d.note;texUpd()}));$('#tOm').addEventListener('input',texUpd);
+$('#zSoil').innerHTML=Object.entries(SOILS).map(([k,v])=>`<option value="${k}">${v[0]} (${((v[1]-v[2])*12).toFixed(2)} in per ft)</option>`).join('')+'<option value="own">My own numbers (sand and clay %)</option>';
 $('#zPlant').innerHTML=Object.entries(PLANTS).map(([k,v])=>`<option value="${k}">${v[0]} (${v[1]})</option>`).join('');
 $('#zHead').innerHTML=Object.entries(HEADS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
 $('#pDays').innerHTML=WD.map((d,i)=>`<label><input type="checkbox" data-day="${i}"> ${d}</label>`).join('');
@@ -611,7 +624,7 @@ function propFields(){const v=$('#pSel').value,p=ST.props.find(x=>x.id===v);cons
 function auditCalc(){const v=$('#aVals').value.split(/[\s,;]+/).map(Number).filter(x=>x>0),min=+$('#aMin').value;if(v.length<4||!(min>0))return null;
  let dep=v;if($('#aUnit').value==='ml'){const d=+$('#aDia').value;if(!(d>0))return null;const A=Math.PI*d*d/4;dep=v.map(x=>x/16.387/A)}
  const s=dep.slice().sort((a,b)=>a-b),q=Math.max(1,Math.round(s.length/4)),avg=s.reduce((a,b)=>a+b,0)/s.length,lq=s.slice(0,q).reduce((a,b)=>a+b,0)/q;return{pr:avg*60/min,du:lq/avg,n:s.length}}
-function formZone(){const o={plant:$('#zPlant').value,micro:+$('#zMicro').value,soil:$('#zSoil').value,slope:+$('#zSlope').value,compact:$('#zCompact').checked,depth:+$('#zDepth').value||PLANTS[$('#zPlant').value][2],mad:+$('#zMad').value,mode:mode(),head:$('#zHead').value,count:+$('#zCount').value||1,psize:+$('#zPsize').value,area:+$('#zArea').value||null,flow:+$('#zFlow').value||null,runoff:+$('#zRunoff').value||null,pr:null,du:null};
+function formZone(){const o={plant:$('#zPlant').value,micro:+$('#zMicro').value,soil:$('#zSoil').value,tex:texRead(),slope:+$('#zSlope').value,compact:$('#zCompact').checked,depth:+$('#zDepth').value||PLANTS[$('#zPlant').value][2],mad:+$('#zMad').value,mode:mode(),head:$('#zHead').value,count:+$('#zCount').value||1,psize:+$('#zPsize').value,area:+$('#zArea').value||null,flow:+$('#zFlow').value||null,runoff:+$('#zRunoff').value||null,pr:null,du:null};
  if(o.mode==='audit'){const a=auditCalc();if(a){o.pr=+a.pr.toFixed(3);o.du=+clamp(a.du,.2,1).toFixed(2)}else{const old=ST.zones.find(x=>x.id===editing);if(old&&old.mode==='audit'){o.pr=old.pr;o.du=old.du}}}return o}
 function summary(){const o=formZone(),h=hyd(o);const a=o.mode==='audit'?auditCalc():null;
  $('#aOut').textContent=a?`${a.n} cans: net rate ${f2(a.pr)} in/hr, DU ${a.du.toFixed(2)} (${a.du>=.75?'excellent':a.du>=.65?'very good':a.du>=.55?'good':a.du>=.5?'fair':'poor'} for spray; rotors rate about 0.1 higher).`:'Enter at least 4 readings and the minutes run.';
@@ -622,7 +635,7 @@ function openSetup(z){editing=z?z.id:null;$('#setup').hidden=false;$('#setupH').
  const cur=zone();$('#pSel').innerHTML=ST.props.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')+'<option value="new">+ New property</option>';
  $('#pSel').value=z?z.prop:(cur&&!propOf(cur).demo?cur.prop:'new');propFields();
  const v=z||{name:'',plant:'cturf',micro:1,soil:'siloam',slope:0,compact:false,depth:6,mad:50,mode:'easy',head:'spray',count:8,psize:25,area:'',flow:'',runoff:''};
- $('#zName').value=v.name;$('#zPlant').value=v.plant;$('#zMicro').value=String(v.micro);$('#zSoil').value=v.soil;$('#zSlope').value=String(v.slope);$('#zCompact').checked=!!v.compact;$('#zDepth').value=v.depth;$('#zMad').value=String(v.mad);
+ $('#zName').value=v.name;$('#zPlant').value=v.plant;$('#zMicro').value=String(v.micro);$('#zSoil').value=v.soil;texFill(v.tex);$('#zSlope').value=String(v.slope);$('#zCompact').checked=!!v.compact;$('#zDepth').value=v.depth;$('#zMad').value=String(v.mad);
  $$('input[name=hm]').forEach(r=>{r.checked=r.value===v.mode});$('#zHead').value=v.head;$('#zCount').value=v.count;$('#zPsize').value=String(v.psize);$('#zArea').value=v.area||'';$('#zFlow').value=v.flow||'';$('#zRunoff').value=v.runoff||'';$('#aVals').value='';
  if(v.mode==='audit'&&v.pr)$('#aOut').textContent=`Saved test: rate ${f2(v.pr)} in/hr, DU ${(+v.du).toFixed(2)}. Enter new readings to replace it.`;
  showMode();$('#setup').scrollIntoView({behavior:'smooth'});$('#zName').focus({preventScroll:true})}
@@ -637,7 +650,7 @@ $('#bDel').onclick=e=>{if(e.target.textContent!=='Tap again to delete'){e.target
  if(!ST.zones.length)ST=clone(DEMO);ST.active=ST.zones[0].id;save();$('#setup').hidden=true;load()};
 $('#zf').onsubmit=async e=>{e.preventDefault();const err=$('#zErr'),name=$('#zName').value.trim(),pv=$('#pSel').value,pname=$('#pName').value.trim(),ploc=$('#pLoc').value.trim();
  if(!name||!pname||!ploc){err.textContent='Please fill in the zone name, property name and location.';return}
- const o=formZone();if(o.mode==='adv'&&!(o.area>0&&o.flow>0)){err.textContent='Enter the zone area and flow, or pick Count the heads.';return}
+ const o=formZone();if(o.tex&&o.tex.bad){err.textContent='Enter sand and clay % for your soil, or pick a texture from the list.';return}if(o.mode==='adv'&&!(o.area>0&&o.flow>0)){err.textContent='Enter the zone area and flow, or pick Count the heads.';return}
  if(o.mode==='audit'&&!(o.pr>0)){err.textContent='Enter at least 4 catch-can readings and the minutes run.';return}
  let P=pv==='new'?null:ST.props.find(p=>p.id===pv);if(P&&P.demo&&pv!=='new'){P=null}
  let g=P&&P.loc===ploc?{lat:P.lat,lon:P.lon,place:P.place}:null;
@@ -658,7 +671,7 @@ $('#delay').onclick=e=>{const b=e.target.closest('[data-delay]');if(!b)return;co
 $('#bAddI').onclick=()=>{const z=zone(),d=$('#iDate').value,a=+$('#iAmt').value,u=$('#iUnit').value;if(!d||!(a>0))return;const lim=u==='min'?600:6;if(a>lim){const el=$('#iAmt');el.setCustomValidity(u==='min'?'One entry can be up to 600 minutes.':'One entry can be up to 6 inches.');el.reportValidity();el.oninput=()=>el.setCustomValidity('');return}const h=hyd(z);const e=u==='min'?{d,min:a,in:+(a*h.pr/60).toFixed(3)}:{d,in:a};(z.log=z.log||[]).push(e);save();render()};
 $('#iList').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;zone().log.splice(+b.dataset.rm,1);save();render()};
 $('#cFeel').onchange=()=>{$('#cVwcBox').hidden=$('#cFeel').value!=='m'};
-$('#bChk').onclick=()=>{const z=zone(),d=$('#cDate').value;if(!d)return;let pct;if($('#cFeel').value==='m'){const S=SOILS[z.soil]||SOILS.loam,v=+$('#cVwc').value/100;if(!(v>0))return;pct=clamp((v-S[2])/(S[1]-S[2])*100,0,100)}else pct=+$('#cFeel').value;(z.chk=z.chk||[]).push({d,pct});save();render()};
+$('#bChk').onclick=()=>{const z=zone(),d=$('#cDate').value;if(!d)return;let pct;if($('#cFeel').value==='m'){const S=soilOf(z),v=+$('#cVwc').value/100;if(!(v>0))return;pct=clamp((v-S[2])/(S[1]-S[2])*100,0,100)}else pct=+$('#cFeel').value;(z.chk=z.chk||[]).push({d,pct});save();render()};
 $('#bGauge').onclick=()=>{const P=propOf(zone()),d=$('#gDate').value,out=$('#gOut'),g=id=>{const t=$(id).value.trim();return t===''?null:+t};const p=g('#gRain'),tx=g('#gHi'),tn=g('#gLo');
  if(!d){out.textContent='Pick a date.';return}if(d>n2d(todayOf(P))){out.textContent='Readings can only be for today or earlier.';return}
  if(p==null&&tx==null&&tn==null){out.textContent='Enter rain, a high or a low.';return}
