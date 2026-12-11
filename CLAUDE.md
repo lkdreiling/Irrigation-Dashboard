@@ -35,7 +35,8 @@ A zone-by-zone landscape irrigation scheduler for homeowners and grounds keepers
 - `MAJOR` is bumped by the owner by hand; `MIDDLE` = version branch (`v0.41`); `MINOR` = patches within the branch.
 - **Shipped** on `main`: web app **v0.5.0** (PR #19, Dec 2026): "Viewing" day slider, like Crop/Turf Dashboard. The owner jumped the version from 0.41.x to 0.5.0 because the web app replaced the Streamlit 0.4x line; new work goes on a new branch as v0.5.1 or v0.6.0.
 - **Shipped** v0.6.0 (own rain gauge readings, readings-file import, Raspberry Pi station in `pi/`, PR #20).
-- **In development:** v0.6.1 (own soil numbers: sand/clay/OM % via Saxton & Rawls equations, `soilOf()`; soils must stay identical to Crop and Turf Dashboard) on branch `claude/project-thread-c5ddye`.
+- **Shipped** v0.6.1 (own soil numbers: sand/clay/OM % via Saxton & Rawls equations, `soilOf()`; soils must stay identical to Crop and Turf Dashboard, PR #21).
+- **In development:** v0.6.2 ("How to use this app" training video section at the bottom of the page, `video/irrigation-training.mp4`; `sw.js` skips caching `.mp4`) on branch `claude/project-thread-y6hxtf`. When the app changes, re-record the affected video chapters.
 - When bumping, update only the two live declarations plus this line; leave historical mentions alone.
 
 ## Git / Push Workflow

@@ -155,6 +155,11 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
 @media(max-width:900px){.hero,.wgrid{grid-template-columns:minmax(0,1fr)}.tankbox{grid-template-columns:90px minmax(0,1fr)}.tank{height:180px}.plan{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media(max-width:600px){.two,.form{grid-template-columns:minmax(0,1fr)}.plan{grid-template-columns:repeat(4,minmax(0,1fr))}table{font-size:13px}th,td{padding:6px 4px}.brand{width:100%}}
 @media(prefers-reduced-motion:reduce){.tank .fill{transition:none}}
+#howto{border-top:1.5px solid var(--line)}
+#howto .vidwrap{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:12px}
+#howto video{width:100%;aspect-ratio:16/9;background:#111;border-radius:10px}
+#howto .chap{margin:0;padding-left:1.4em;display:grid;gap:2px}#howto .chap button{min-height:32px;text-align:left}
+@media (max-width:760px){#howto .vidwrap{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -288,6 +293,12 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
   <div class="scroll" id="months"></div>
 </div></section>
 
+<section class="band" id="howto"><div class="wrap">
+  <h2>How to use this app</h2>
+  <p class="sub">A 15:00 walkthrough with captions, using the sample zones. Tap a part to jump to it.</p>
+  <div class="vidwrap"><video id="tvid" controls preload="none" playsinline poster="video/irrigation-training.jpg" src="video/irrigation-training.mp4"></video>
+  <ol class="chap" id="tchap"><li><button type="button" class="lnk" data-t="0.0">Today&#x27;s answer</button> <span class="help">0:00</span></li><li><button type="button" class="lnk" data-t="97.4">A watering day</button> <span class="help">1:37</span></li><li><button type="button" class="lnk" data-t="193.5">Look back or ahead</button> <span class="help">3:13</span></li><li><button type="button" class="lnk" data-t="256.1">16-day watering plan</button> <span class="help">4:16</span></li><li><button type="button" class="lnk" data-t="307.5">All your zones</button> <span class="help">5:07</span></li><li><button type="button" class="lnk" data-t="339.2">Soil water chart and weather</button> <span class="help">5:39</span></li><li><button type="button" class="lnk" data-t="392.0">Log watering and check the soil</button> <span class="help">6:32</span></li><li><button type="button" class="lnk" data-t="451.4">Your rain gauge</button> <span class="help">7:31</span></li><li><button type="button" class="lnk" data-t="518.7">Year by month and the science</button> <span class="help">8:38</span></li><li><button type="button" class="lnk" data-t="555.3">Set up your own zone</button> <span class="help">9:15</span></li><li><button type="button" class="lnk" data-t="722.1">Better sprinkler numbers</button> <span class="help">12:02</span></li><li><button type="button" class="lnk" data-t="788.7">Backup</button> <span class="help">13:08</span></li><li><button type="button" class="lnk" data-t="814.1">On your phone</button> <span class="help">13:34</span></li></ol></div>
+</div></section>
 <section class="band alt"><div class="wrap">
   <h2>How the numbers are made</h2>
   <div class="cols">
@@ -315,7 +326,7 @@ summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
     <div class="row"><button type="button" class="sec" id="bExp">Download backup</button><label class="sec" for="fImp" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;cursor:pointer">Load a backup</label><input id="fImp" type="file" accept=".json,application/json" hidden></div>
     <p class="help" id="impOut"></p>
   </details>
-  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.6.1</p>
+  <p class="ft">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). ZIP lookup: Zippopotam.us. Address lookup: OpenStreetMap Nominatim. Your zones are saved only in this browser. For field crops, see the <a href="https://lkdreiling.github.io/Crop-Dashboard/" target="_blank" rel="noopener">Crop Dashboard</a>. Irrigation Dashboard v0.6.2</p>
 </div></section>
 </main>
 
@@ -704,6 +715,7 @@ $('#refs').innerHTML=SK.map(k=>`<li>${esc(SRC[k])}</li>`).join('');
  $('#bToday').onclick=()=>{viewN=null;render()};}
 const ro=new ResizeObserver(()=>renderWater());ro.observe($('#wfig'));
 (location.protocol==='http:'?fetch('readings.csv',{method:'HEAD',cache:'no-store'}).then(r=>{PIOK=r.ok}).catch(()=>{}):Promise.resolve()).then(load);
+$('#tchap').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const v=$('#tvid');v.preload='auto';const go=()=>{v.currentTime=+b.dataset.t;v.play().catch(()=>{})};if(v.readyState>=1)go();else{v.addEventListener('loadedmetadata',go,{once:true});v.load()}};
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
