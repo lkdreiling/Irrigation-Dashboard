@@ -1,9 +1,9 @@
 // CYD_Weather.ino -- on-device local weather dashboard for the ESP32-3248S035C
 // "Cheap Yellow Display". Pulls Open-Meteo over WiFi.
 //
-// Tabs: Now (current) | Fcst (7-day) | Rain (past week + forecast, scrollable)
-//       | Soil (current, depths in inches) | Water (running balance, scrollable)
-//       | Set (pick location by ZIP on the touchscreen; saved to flash).
+// Tabs: Now (current) | Fcst (7-day: hi/lo, wind, humidity, dewpoint)
+//       | Rain (past week + forecast, scrollable) | Soil (current, inches)
+//       | Water (running balance, scrollable) | Set (ZIP location, saved to flash).
 //
 // Board: ESP32 Dev Module.
 // Libraries: TFT_eSPI, TAMC_GT911, ArduinoJson, Preferences (built in), WiFi.
@@ -54,11 +54,15 @@ int curTab = 0;
 #define LIST_BOT 456
 #define LIST_ROWH 34
 
+// how often to re-fetch data, in minutes (Open-Meteo updates upstream ~every 15 min)
+#define REFRESH_MIN 5
+
 // ---------- location ----------
 float  gLat = WX_LATITUDE;
 float  gLon = WX_LONGITUDE;
 String gZip = "";
 String gPlace = "";
+String gState = "";
 
 // ---------- weather data ----------
 // Daily window holds ~7 past days + today + ~6 forecast days; todayIdx marks today.
@@ -71,6 +75,7 @@ struct Wx {
   String date[24];
   int   dcode[24];
   float dmax[24], dmin[24], drain[24], dprob[24], det0[24], ddef[24];
+  float dwind[24], dhum[24], ddwp[24];  // daily wind max, humidity mean, dewpoint mean
   float sm[4] = {NAN, NAN, NAN, NAN};   // soil moisture 0-1,1-3,3-9,9-27 cm (m3/m3)
   float st[3] = {NAN, NAN, NAN};        // soil temp 0,6,18 cm (F)
 } wx;
@@ -139,11 +144,13 @@ bool geocodeZip(const String& zip) {
   if (la == 0 && lo == 0) return false;
   gLat = la; gLon = lo; gZip = zip;
   gPlace = String((const char*)(place["place name"] | ""));
+  gState = String((const char*)(place["state abbreviation"] | ""));
   prefs.putFloat("lat", gLat);
   prefs.putFloat("lon", gLon);
   prefs.putString("zip", gZip);
   prefs.putString("place", gPlace);
-  Serial.printf("-> %.4f, %.4f  %s\n", gLat, gLon, gPlace.c_str());
+  prefs.putString("st", gState);
+  Serial.printf("-> %.4f, %.4f  %s, %s\n", gLat, gLon, gPlace.c_str(), gState.c_str());
   return true;
 }
 
@@ -158,10 +165,12 @@ int hourIndex(JsonDocument& doc, const String& h13) {
 }
 
 bool fetchWeather() {
-  // ---------- call 1: current + daily (15 days history + 7 forecast) ----------
-  String u1 = "https://api.open-meteo.com/v1/forecast";
-  u1 += "?latitude="  + String(gLat, 4);
-  u1 += "&longitude=" + String(gLon, 4);
+  // ---------- call 1: current + daily core (15 days history + 7 forecast) ----------
+  String base = "https://api.open-meteo.com/v1/forecast";
+  base += "?latitude="  + String(gLat, 4);
+  base += "&longitude=" + String(gLon, 4);
+
+  String u1 = base;
   u1 += "&current=temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,wind_speed_10m,wind_gusts_10m,precipitation,weather_code";
   u1 += "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,et0_fao_evapotranspiration";
   u1 += "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch";
@@ -223,15 +232,31 @@ bool fetchWeather() {
     wx.dmax[i] = aMax[k]; wx.dmin[i] = aMin[k];
     wx.drain[i] = aRain[k]; wx.dprob[i] = aProb[k];
     wx.det0[i] = aEt0[k]; wx.ddef[i] = aDef[k];
+    wx.dwind[i] = NAN; wx.dhum[i] = NAN; wx.ddwp[i] = NAN;
+  }
+
+  // ---------- call 3: daily wind / humidity / dewpoint (isolated; optional) ----------
+  String u3 = base;
+  u3 += "&daily=wind_speed_10m_max,relative_humidity_2m_mean,dew_point_2m_mean";
+  u3 += "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&past_days=15&forecast_days=7";
+  Serial.println("Fetch(3) " + u3);
+  JsonDocument d3;
+  if (httpGetJson(u3, d3)) {
+    int t3 = d3["daily"]["time"].size();
+    for (int i = 0; i < wx.n; i++) {
+      int k = start + i;
+      if (k >= 0 && k < t3) {
+        wx.dwind[i] = d3["daily"]["wind_speed_10m_max"][k]       | NAN;
+        wx.dhum[i]  = d3["daily"]["relative_humidity_2m_mean"][k] | NAN;
+        wx.ddwp[i]  = d3["daily"]["dew_point_2m_mean"][k]         | NAN;
+      }
+    }
   }
 
   // ---------- call 2: current-hour soil ----------
-  String u2 = "https://api.open-meteo.com/v1/forecast";
-  u2 += "?latitude="  + String(gLat, 4);
-  u2 += "&longitude=" + String(gLon, 4);
+  String u2 = base;
   u2 += "&hourly=soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_temperature_0cm,soil_temperature_6cm,soil_temperature_18cm";
   u2 += "&temperature_unit=fahrenheit&timezone=auto&forecast_hours=24";
-
   Serial.println("Fetch(2) " + u2);
   JsonDocument d2;
   if (httpGetJson(u2, d2)) {
@@ -271,7 +296,10 @@ void drawTabs() {
 void drawLocFooter() {
   tft.setTextDatum(BC_DATUM);
   tft.setTextColor(DIM, BG);
-  String loc = gPlace.length() ? gPlace : (gZip.length() ? ("ZIP " + gZip) : (String(gLat, 2) + ", " + String(gLon, 2)));
+  String loc;
+  if (gPlace.length()) { loc = gPlace; if (gState.length()) loc += ", " + gState; }
+  else if (gZip.length()) loc = "ZIP " + gZip;
+  else loc = String(gLat, 2) + ", " + String(gLon, 2);
   tft.drawString(loc, SCR_W / 2, SCR_H - 4, 2);
 }
 
@@ -326,27 +354,27 @@ void drawCurrent() {
   drawLocFooter();
 }
 
-// ---------- Fcst (7-day) ----------
+// ---------- Fcst (7-day: hi/lo, wind, humidity, dewpoint) ----------
 void drawForecast() {
   clearContent();
   tft.setTextDatum(TC_DATUM);
   tft.setTextColor(ACCENT, BG);
   tft.drawString("7-day forecast", SCR_W / 2, 58, 4);
   if (!wx.valid) { drawNoData(); return; }
-  int y = 92;
-  tft.setTextColor(DIM, BG);
-  tft.setTextDatum(TL_DATUM); tft.drawString("Day", 18, y, 2);
-  tft.setTextDatum(TC_DATUM); tft.drawString("Hi / Lo", 185, y, 2);
-  tft.setTextDatum(TR_DATUM); tft.drawString("Rain%", SCR_W - 18, y, 2);
-  y += 30;
+  int y = 86;
   for (int i = wx.todayIdx; i < wx.n && i <= wx.todayIdx + 6; i++) {
+    // line 1: day + hi/lo (font 4)
     tft.setTextDatum(TL_DATUM); tft.setTextColor(FG, BG);
-    tft.drawString(i == wx.todayIdx ? "Today" : mmdd(wx.date[i]), 18, y, 2);
-    tft.setTextDatum(TC_DATUM); tft.setTextColor(FG, BG);
-    tft.drawString(f0(wx.dmax[i]) + " / " + f0(wx.dmin[i]), 185, y, 2);
-    tft.setTextDatum(TR_DATUM); tft.setTextColor(ACCENT, BG);
-    tft.drawString(f0(wx.dprob[i], "%"), SCR_W - 18, y, 2);
-    y += 44;
+    tft.drawString(i == wx.todayIdx ? "Today" : mmdd(wx.date[i]), 18, y, 4);
+    tft.setTextDatum(TR_DATUM); tft.setTextColor(FG, BG);
+    tft.drawString(f0(wx.dmax[i]) + " / " + f0(wx.dmin[i]), SCR_W - 18, y, 4);
+    // line 2: wind / humidity / dewpoint (font 2)
+    int y2 = y + 27;
+    tft.setTextColor(DIM, BG);
+    tft.setTextDatum(TL_DATUM); tft.drawString("Wind " + f0(wx.dwind[i]) + " mph", 18, y2, 2);
+    tft.setTextDatum(TC_DATUM); tft.drawString("RH " + f0(wx.dhum[i], "%"), 182, y2, 2);
+    tft.setTextDatum(TR_DATUM); tft.drawString("Dew " + f0(wx.ddwp[i]), SCR_W - 18, y2, 2);
+    y += 50;
   }
   drawLocFooter();
 }
@@ -476,8 +504,9 @@ void drawSettings() {
   tft.setTextColor(ACCENT, BG);
   tft.drawString("Set location", SCR_W / 2, 58, 4);
   tft.setTextDatum(TC_DATUM); tft.setTextColor(DIM, BG);
-  String cur = (gZip.length() ? ("ZIP " + gZip + "  ") : "") + String(gLat, 2) + ", " + String(gLon, 2);
-  if (gPlace.length()) cur = gPlace + "  (" + cur + ")";
+  String cur = gPlace.length() ? gPlace : (gZip.length() ? ("ZIP " + gZip) : "");
+  if (gState.length()) cur += ", " + gState;
+  cur += "  " + String(gLat, 2) + ", " + String(gLon, 2);
   tft.drawString(cur, SCR_W / 2, 92, 2);
   tft.setTextDatum(TL_DATUM); tft.setTextColor(DIM, BG);
   tft.drawString("Enter 5-digit ZIP:", 18, 128, 2);
@@ -584,6 +613,7 @@ void setup() {
   gLon   = prefs.getFloat("lon", WX_LONGITUDE);
   gZip   = prefs.getString("zip", "");
   gPlace = prefs.getString("place", "");
+  gState = prefs.getString("st", "");
 
   bootScreen("Connecting WiFi...", TFT_YELLOW);
   WiFi.mode(WIFI_STA);
@@ -625,7 +655,7 @@ void loop() {
   }
   wasTouched = now;
 
-  if (WiFi.status() == WL_CONNECTED && millis() - lastFetch > 15UL * 60UL * 1000UL) {
+  if (WiFi.status() == WL_CONNECTED && millis() - lastFetch > (unsigned long)REFRESH_MIN * 60UL * 1000UL) {
     if (fetchWeather() && curTab != 5) drawCurrentTab();
   }
   delay(20);
