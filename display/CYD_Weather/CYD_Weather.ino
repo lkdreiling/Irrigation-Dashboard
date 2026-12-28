@@ -3,6 +3,10 @@
 // Soil / Water tabs, plus a Set(tings) tab to pick location by ZIP on the
 // touchscreen -- the ZIP is geocoded and saved to flash, so it survives reboots.
 //
+// Water tab shows a running soil-water balance (rain - ET0, capped at 0),
+// seeded with ~15 days of recent history so it reflects the deficit since the
+// last rain. Soil depths are shown in inches.
+//
 // Board: ESP32 Dev Module.
 // Libraries: TFT_eSPI, TAMC_GT911, ArduinoJson, Preferences (built in), WiFi.
 // Put your WiFi (and a default/fallback location) in arduino_secrets.h.
@@ -55,14 +59,14 @@ String gPlace = "";
 // ---------- weather data ----------
 struct Wx {
   bool  valid = false;
-  float temp = NAN, feels = NAN, rh = NAN, wind = NAN, gust = NAN, precipNow = NAN;
+  float temp = NAN, feels = NAN, dew = NAN, rh = NAN, wind = NAN, gust = NAN, precipNow = NAN;
   int   code = -1;
-  int   days = 0;
+  int   days = 0;                        // display days (today forward, up to 7)
   String dDate[7];
   int   dCode[7];
-  float dMax[7], dMin[7], dRain[7], dProb[7], dEt0[7];
-  float sm[4] = {NAN, NAN, NAN, NAN};   // soil moisture 0-1, 1-3, 3-9, 9-27 cm (m3/m3)
-  float st[3] = {NAN, NAN, NAN};        // soil temp 0, 6, 18 cm (F)
+  float dMax[7], dMin[7], dRain[7], dProb[7], dEt0[7], dDef[7];  // dDef = running balance
+  float sm[4] = {NAN, NAN, NAN, NAN};    // soil moisture 0-1, 1-3, 3-9, 9-27 cm (m3/m3)
+  float st[3] = {NAN, NAN, NAN};         // soil temp 0, 6, 18 cm (F)
 } wx;
 
 // ---------- input state ----------
@@ -134,64 +138,107 @@ bool geocodeZip(const String& zip) {
   return true;
 }
 
-int hourIndexForNow(JsonDocument& doc) {
-  String cur = String((const char*)(doc["current"]["time"] | "")).substring(0, 13);  // YYYY-MM-DDTHH
+int hourIndex(JsonDocument& doc, const String& h13) {
   JsonArray times = doc["hourly"]["time"].as<JsonArray>();
   int i = 0;
   for (JsonVariant t : times) {
-    if (String((const char*)t).substring(0, 13) == cur) return i;
+    if (String((const char*)t).substring(0, 13) == h13) return i;
     i++;
   }
   return 0;
 }
 
 bool fetchWeather() {
-  String url = "https://api.open-meteo.com/v1/forecast";
-  url += "?latitude="  + String(gLat, 4);
-  url += "&longitude=" + String(gLon, 4);
-  url += "&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,precipitation,weather_code";
-  url += "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,et0_fao_evapotranspiration";
-  url += "&hourly=soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_temperature_0cm,soil_temperature_6cm,soil_temperature_18cm";
-  url += "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch";
-  url += "&timezone=auto&forecast_days=7&forecast_hours=24";
+  // ---------- call 1: current + daily (15 days history + 7 forecast) ----------
+  String u1 = "https://api.open-meteo.com/v1/forecast";
+  u1 += "?latitude="  + String(gLat, 4);
+  u1 += "&longitude=" + String(gLon, 4);
+  u1 += "&current=temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,wind_speed_10m,wind_gusts_10m,precipitation,weather_code";
+  u1 += "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,et0_fao_evapotranspiration";
+  u1 += "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch";
+  u1 += "&timezone=auto&past_days=15&forecast_days=7";
 
-  Serial.println("Fetch " + url);
-  JsonDocument doc;
-  if (!httpGetJson(url, doc)) { wx.valid = false; return false; }
+  Serial.println("Fetch(1) " + u1);
+  JsonDocument d1;
+  if (!httpGetJson(u1, d1)) { wx.valid = false; return false; }
 
-  wx.temp      = doc["current"]["temperature_2m"]       | NAN;
-  wx.feels     = doc["current"]["apparent_temperature"] | NAN;
-  wx.rh        = doc["current"]["relative_humidity_2m"] | NAN;
-  wx.wind      = doc["current"]["wind_speed_10m"]       | NAN;
-  wx.gust      = doc["current"]["wind_gusts_10m"]       | NAN;
-  wx.precipNow = doc["current"]["precipitation"]        | NAN;
-  wx.code      = doc["current"]["weather_code"]         | -1;
+  wx.temp      = d1["current"]["temperature_2m"]       | NAN;
+  wx.feels     = d1["current"]["apparent_temperature"] | NAN;
+  wx.dew       = d1["current"]["dew_point_2m"]         | NAN;
+  wx.rh        = d1["current"]["relative_humidity_2m"] | NAN;
+  wx.wind      = d1["current"]["wind_speed_10m"]       | NAN;
+  wx.gust      = d1["current"]["wind_gusts_10m"]       | NAN;
+  wx.precipNow = d1["current"]["precipitation"]        | NAN;
+  wx.code      = d1["current"]["weather_code"]         | -1;
 
-  int n = doc["daily"]["time"].size();
-  if (n > 7) n = 7;
-  wx.days = n;
-  for (int i = 0; i < n; i++) {
-    wx.dDate[i] = String((const char*)(doc["daily"]["time"][i] | ""));
-    wx.dCode[i] = doc["daily"]["weather_code"][i]                  | -1;
-    wx.dMax[i]  = doc["daily"]["temperature_2m_max"][i]            | NAN;
-    wx.dMin[i]  = doc["daily"]["temperature_2m_min"][i]            | NAN;
-    wx.dRain[i] = doc["daily"]["precipitation_sum"][i]             | NAN;
-    wx.dProb[i] = doc["daily"]["precipitation_probability_max"][i] | NAN;
-    wx.dEt0[i]  = doc["daily"]["et0_fao_evapotranspiration"][i]    | NAN;
+  String nowTime = String((const char*)(d1["current"]["time"] | ""));
+  String today   = nowTime.substring(0, 10);
+  String nowH13  = nowTime.substring(0, 13);
+
+  // parse the whole daily series (history + forecast)
+  const int MAXD = 32;
+  int total = d1["daily"]["time"].size();
+  if (total > MAXD) total = MAXD;
+  String aDate[MAXD]; int aCode[MAXD];
+  float aMax[MAXD], aMin[MAXD], aRain[MAXD], aProb[MAXD], aEt0[MAXD], aDef[MAXD];
+  for (int i = 0; i < total; i++) {
+    aDate[i] = String((const char*)(d1["daily"]["time"][i] | ""));
+    aCode[i] = d1["daily"]["weather_code"][i]                  | -1;
+    aMax[i]  = d1["daily"]["temperature_2m_max"][i]            | NAN;
+    aMin[i]  = d1["daily"]["temperature_2m_min"][i]            | NAN;
+    aRain[i] = d1["daily"]["precipitation_sum"][i]             | NAN;
+    aProb[i] = d1["daily"]["precipitation_probability_max"][i] | NAN;
+    aEt0[i]  = d1["daily"]["et0_fao_evapotranspiration"][i]    | NAN;
   }
 
-  int h = hourIndexForNow(doc);
-  wx.sm[0] = doc["hourly"]["soil_moisture_0_to_1cm"][h]  | NAN;
-  wx.sm[1] = doc["hourly"]["soil_moisture_1_to_3cm"][h]  | NAN;
-  wx.sm[2] = doc["hourly"]["soil_moisture_3_to_9cm"][h]  | NAN;
-  wx.sm[3] = doc["hourly"]["soil_moisture_9_to_27cm"][h] | NAN;
-  wx.st[0] = doc["hourly"]["soil_temperature_0cm"][h]    | NAN;
-  wx.st[1] = doc["hourly"]["soil_temperature_6cm"][h]    | NAN;
-  wx.st[2] = doc["hourly"]["soil_temperature_18cm"][h]   | NAN;
+  // running soil-water balance: add (rain - ET0) each day, cap at 0 (excess runs off)
+  float bal = 0;
+  for (int i = 0; i < total; i++) {
+    float r = isnan(aRain[i]) ? 0 : aRain[i];
+    float e = isnan(aEt0[i])  ? 0 : aEt0[i];
+    bal += r - e;
+    if (bal > 0) bal = 0;
+    aDef[i] = bal;
+  }
+
+  // find today, then expose today..+6 for the tabs
+  int ti = -1;
+  for (int i = 0; i < total; i++) if (aDate[i] == today) { ti = i; break; }
+  if (ti < 0) ti = (total > 7) ? total - 7 : 0;
+  int n = total - ti; if (n > 7) n = 7;
+  wx.days = n;
+  for (int i = 0; i < n; i++) {
+    int k = ti + i;
+    wx.dDate[i] = aDate[k]; wx.dCode[i] = aCode[k];
+    wx.dMax[i] = aMax[k]; wx.dMin[i] = aMin[k];
+    wx.dRain[i] = aRain[k]; wx.dProb[i] = aProb[k];
+    wx.dEt0[i] = aEt0[k]; wx.dDef[i] = aDef[k];
+  }
+
+  // ---------- call 2: current-hour soil (separate call keeps payload small) ----------
+  String u2 = "https://api.open-meteo.com/v1/forecast";
+  u2 += "?latitude="  + String(gLat, 4);
+  u2 += "&longitude=" + String(gLon, 4);
+  u2 += "&hourly=soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,soil_temperature_0cm,soil_temperature_6cm,soil_temperature_18cm";
+  u2 += "&temperature_unit=fahrenheit&timezone=auto&forecast_hours=24";
+
+  Serial.println("Fetch(2) " + u2);
+  JsonDocument d2;
+  if (httpGetJson(u2, d2)) {
+    int h = hourIndex(d2, nowH13);
+    wx.sm[0] = d2["hourly"]["soil_moisture_0_to_1cm"][h]  | NAN;
+    wx.sm[1] = d2["hourly"]["soil_moisture_1_to_3cm"][h]  | NAN;
+    wx.sm[2] = d2["hourly"]["soil_moisture_3_to_9cm"][h]  | NAN;
+    wx.sm[3] = d2["hourly"]["soil_moisture_9_to_27cm"][h] | NAN;
+    wx.st[0] = d2["hourly"]["soil_temperature_0cm"][h]    | NAN;
+    wx.st[1] = d2["hourly"]["soil_temperature_6cm"][h]    | NAN;
+    wx.st[2] = d2["hourly"]["soil_temperature_18cm"][h]   | NAN;
+  }
 
   wx.valid = true;
   lastFetch = millis();
-  Serial.printf("Now %.1fF feels %.1f RH %.0f wind %.1f\n", wx.temp, wx.feels, wx.rh, wx.wind);
+  Serial.printf("Now %.1fF feels %.1f dew %.1f RH %.0f wind %.1f  balToday %.2f\n",
+                wx.temp, wx.feels, wx.dew, wx.rh, wx.wind, wx.days ? wx.dDef[0] : 0.0);
   return true;
 }
 
@@ -230,45 +277,51 @@ void drawNow() {
   if (!wx.valid) { drawNoData(); return; }
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(FG, BG);
-  tft.drawString(f0(wx.temp), SCR_W / 2 - 24, 120, 7);
+  tft.drawString(f1(wx.temp), SCR_W / 2 - 30, 116, 7);
   tft.setTextDatum(ML_DATUM);
-  tft.drawString("F", SCR_W / 2 + 66, 104, 4);
+  tft.drawString("F", SCR_W / 2 + 92, 100, 4);
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(ACCENT, BG);
-  tft.drawString(wmo(wx.code), SCR_W / 2, 176, 4);
-  int y = 212;
-  rowLV(y, "Feels like", f0(wx.feels, " F"));                y += 40;
-  rowLV(y, "Humidity",   f0(wx.rh, " %"));                   y += 40;
-  rowLV(y, "Wind",       f1(wx.wind, " mph"));               y += 40;
-  rowLV(y, "Gusts",      f1(wx.gust, " mph"));               y += 40;
+  tft.drawString(wmo(wx.code), SCR_W / 2, 168, 4);
+  int y = 200;
+  rowLV(y, "Feels like", f1(wx.feels, " F"));                y += 37;
+  rowLV(y, "Dew point",  f1(wx.dew, " F"));                  y += 37;
+  rowLV(y, "Humidity",   f1(wx.rh, " %"));                   y += 37;
+  rowLV(y, "Wind",       f1(wx.wind, " mph"));               y += 37;
+  rowLV(y, "Gusts",      f1(wx.gust, " mph"));               y += 37;
   if (wx.days > 0) {
-    rowLV(y, "High / Low", f0(wx.dMax[0]) + " / " + f0(wx.dMin[0]) + " F"); y += 40;
-    rowLV(y, "Rain today", f2(wx.dRain[0], " in"));          y += 40;
+    rowLV(y, "High / Low", f1(wx.dMax[0]) + " / " + f1(wx.dMin[0])); y += 37;
+    rowLV(y, "Rain today", f2(wx.dRain[0], " in"));          y += 37;
   }
   tft.setTextDatum(BC_DATUM);
   tft.setTextColor(DIM, BG);
   String loc = gPlace.length() ? gPlace : (gZip.length() ? ("ZIP " + gZip) : (String(gLat, 2) + ", " + String(gLon, 2)));
-  tft.drawString(loc, SCR_W / 2, SCR_H - 6, 2);
+  tft.drawString(loc, SCR_W / 2, SCR_H - 4, 2);
 }
 
 void drawDailyList(const char* title, bool water) {
   clearContent();
   tft.setTextDatum(TC_DATUM);
   tft.setTextColor(ACCENT, BG);
-  tft.drawString(title, SCR_W / 2, 60, 4);
+  tft.drawString(title, SCR_W / 2, 58, 4);
   if (!wx.valid) { drawNoData(); return; }
-  int y = 100;
+  int y = 92;
+  if (water) {
+    tft.setTextDatum(TC_DATUM); tft.setTextColor(DIM, BG);
+    tft.drawString("Running balance since last rain (in)", SCR_W / 2, y, 2);
+    y += 24;
+  }
   tft.setTextColor(DIM, BG);
   tft.setTextDatum(TL_DATUM); tft.drawString("Day", 18, y, 2);
   if (water) {
     tft.setTextDatum(TC_DATUM); tft.drawString("ET0", 150, y, 2);
     tft.setTextDatum(TC_DATUM); tft.drawString("Rain", 220, y, 2);
-    tft.setTextDatum(TR_DATUM); tft.drawString("Net", SCR_W - 18, y, 2);
+    tft.setTextDatum(TR_DATUM); tft.drawString("Bal", SCR_W - 18, y, 2);
   } else {
     tft.setTextDatum(TC_DATUM); tft.drawString("Chance", 185, y, 2);
     tft.setTextDatum(TR_DATUM); tft.drawString("Amount", SCR_W - 18, y, 2);
   }
-  y += 30;
+  y += 28;
   for (int i = 0; i < wx.days; i++) {
     tft.setTextDatum(TL_DATUM); tft.setTextColor(FG, BG);
     tft.drawString(i == 0 ? "Today" : mmdd(wx.dDate[i]), 18, y, 2);
@@ -277,17 +330,17 @@ void drawDailyList(const char* title, bool water) {
       tft.drawString(f2(wx.dEt0[i]), 150, y, 2);
       tft.setTextDatum(TC_DATUM);
       tft.drawString(f2(wx.dRain[i]), 220, y, 2);
-      float bal = (isnan(wx.dRain[i]) || isnan(wx.dEt0[i])) ? NAN : (wx.dRain[i] - wx.dEt0[i]);
-      tft.setTextDatum(TR_DATUM);
-      tft.setTextColor(bal < 0 ? TFT_ORANGE : TFT_GREEN, BG);
-      tft.drawString(f2(bal), SCR_W - 18, y, 2);
+      float b = wx.dDef[i];
+      uint16_t c = (b <= -1.0) ? TFT_RED : (b < -0.01 ? TFT_ORANGE : TFT_GREEN);
+      tft.setTextDatum(TR_DATUM); tft.setTextColor(c, BG);
+      tft.drawString(f2(b), SCR_W - 18, y, 2);
     } else {
       tft.setTextDatum(TC_DATUM); tft.setTextColor(FG, BG);
       tft.drawString(f0(wx.dProb[i], "%"), 185, y, 2);
       tft.setTextDatum(TR_DATUM); tft.setTextColor(ACCENT, BG);
       tft.drawString(f2(wx.dRain[i], " in"), SCR_W - 18, y, 2);
     }
-    y += 42;
+    y += 40;
   }
 }
 
@@ -300,15 +353,15 @@ void drawSoil() {
   int y = 110;
   tft.setTextDatum(TL_DATUM); tft.setTextColor(DIM, BG);
   tft.drawString("Moisture (vol %)", 18, y, 2); y += 30;
-  rowLV(y, "0-1 cm",  f0(wx.sm[0] * 100.0, " %")); y += 36;
-  rowLV(y, "1-3 cm",  f0(wx.sm[1] * 100.0, " %")); y += 36;
-  rowLV(y, "3-9 cm",  f0(wx.sm[2] * 100.0, " %")); y += 36;
-  rowLV(y, "9-27 cm", f0(wx.sm[3] * 100.0, " %")); y += 44;
+  rowLV(y, "0-0.4 in",   f2(wx.sm[0] * 100.0, " %")); y += 36;
+  rowLV(y, "0.4-1.2 in", f2(wx.sm[1] * 100.0, " %")); y += 36;
+  rowLV(y, "1.2-3.5 in", f2(wx.sm[2] * 100.0, " %")); y += 36;
+  rowLV(y, "3.5-10.6 in", f2(wx.sm[3] * 100.0, " %")); y += 44;
   tft.setTextDatum(TL_DATUM); tft.setTextColor(DIM, BG);
   tft.drawString("Temperature", 18, y, 2); y += 30;
-  rowLV(y, "Surface", f1(wx.st[0], " F")); y += 36;
-  rowLV(y, "6 cm",    f1(wx.st[1], " F")); y += 36;
-  rowLV(y, "18 cm",   f1(wx.st[2], " F")); y += 36;
+  rowLV(y, "Surface",  f1(wx.st[0], " F")); y += 36;
+  rowLV(y, "2.4 in",   f1(wx.st[1], " F")); y += 36;
+  rowLV(y, "7.1 in",   f1(wx.st[2], " F")); y += 36;
 }
 
 // ---------- settings / ZIP keypad ----------
@@ -366,7 +419,7 @@ void drawCurrentTab() {
     case 0: drawNow(); break;
     case 1: drawDailyList("Rain forecast", false); break;
     case 2: drawSoil(); break;
-    case 3: drawDailyList("Water: ET0 vs rain", true); break;
+    case 3: drawDailyList("Water balance", true); break;
     case 4: drawSettings(); break;
   }
 }
