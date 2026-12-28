@@ -17,3 +17,6 @@ Backups/
 
 # Local run logs
 *.log
+
+# CYD display: keep real WiFi secrets out of the public repo
+display/**/arduino_secrets.h
