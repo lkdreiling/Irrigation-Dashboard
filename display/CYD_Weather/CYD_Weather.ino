@@ -5,6 +5,9 @@
 //       | Rain (past week + forecast, scrollable) | Soil (current, inches)
 //       | Water (running balance, scrollable) | Set (ZIP location, saved to flash).
 //
+// Backlight dims at night (local time from the weather feed). Optional PIR
+// motion-wake: wire a 3.3V PIR to PIR_PIN and set USE_PIR 1.
+//
 // Board: ESP32 Dev Module.
 // Libraries: TFT_eSPI, TAMC_GT911, ArduinoJson, Preferences (built in), WiFi.
 // Put your WiFi (and a default/fallback location) in arduino_secrets.h.
@@ -21,12 +24,22 @@
 
 // ---------- hardware pins ----------
 #define BL_PIN 27
+#define BL_CH  0          // LEDC channel for backlight PWM
 #define TOUCH_SDA 33
 #define TOUCH_SCL 32
 #define TOUCH_INT 21
 #define TOUCH_RST 25
 #define TOUCH_W 320
 #define TOUCH_H 480
+
+// ---------- dimming / motion ----------
+#define DAY_BRI    255    // daytime backlight (0-255)
+#define NIGHT_BRI  20     // nighttime backlight
+#define NIGHT_START 21    // dim from 9 pm
+#define NIGHT_END   6     // back to bright at 6 am
+#define USE_PIR    0      // set to 1 after wiring a PIR motion sensor to PIR_PIN
+#define PIR_PIN    22
+#define WAKE_MS    20000  // motion keeps the screen bright this long (ms)
 
 TFT_eSPI tft = TFT_eSPI();
 TAMC_GT911 ts = TAMC_GT911(TOUCH_SDA, TOUCH_SCL, TOUCH_INT, TOUCH_RST, TOUCH_W, TOUCH_H);
@@ -45,6 +58,7 @@ Preferences prefs;
 #define DIM     0x8410
 #define TABBG   0x18E3
 #define TABSEL  0x02B5
+#define CLOUDC  0xC618    // light grey
 
 const char* TAB_NAMES[NTABS] = {"Now", "Fcst", "Rain", "Soil", "Water", "Set"};
 int curTab = 0;
@@ -80,13 +94,17 @@ struct Wx {
   float st[3] = {NAN, NAN, NAN};        // soil temp 0,6,18 cm (F)
 } wx;
 
-// ---------- input state ----------
+// ---------- input / state ----------
 bool wasTouched = false;
 int  pressX = 0, pressY = 0, lastDragY = 0, dragAccum = 0;
 bool dragging = false;
 int  scrollRow = 0;
 String zipEntry = "";
 unsigned long lastFetch = 0;
+int  gHour = 12;                 // local hour from the weather feed
+int  curBri = -1;
+unsigned long lastMotion = 0;
+unsigned long lastClockDraw = 0;
 
 // =====================================================================
 const char* wmo(int c) {
@@ -165,11 +183,11 @@ int hourIndex(JsonDocument& doc, const String& h13) {
 }
 
 bool fetchWeather() {
-  // ---------- call 1: current + daily core (15 days history + 7 forecast) ----------
   String base = "https://api.open-meteo.com/v1/forecast";
   base += "?latitude="  + String(gLat, 4);
   base += "&longitude=" + String(gLon, 4);
 
+  // ---------- call 1: current + daily core (15 days history + 7 forecast) ----------
   String u1 = base;
   u1 += "&current=temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,wind_speed_10m,wind_gusts_10m,precipitation,weather_code";
   u1 += "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,et0_fao_evapotranspiration";
@@ -192,6 +210,7 @@ bool fetchWeather() {
   String nowTime = String((const char*)(d1["current"]["time"] | ""));
   String today   = nowTime.substring(0, 10);
   String nowH13  = nowTime.substring(0, 13);
+  if (nowTime.length() >= 13) gHour = nowTime.substring(11, 13).toInt();
 
   const int MAXD = 40;
   int total = d1["daily"]["time"].size();
@@ -272,10 +291,69 @@ bool fetchWeather() {
 
   wx.valid = true;
   lastFetch = millis();
-  Serial.printf("Now %.1fF feels %.1f dew %.1f RH %.0f wind %.1f balToday %.2f n=%d ti=%d\n",
+  Serial.printf("Now %.1fF feels %.1f dew %.1f RH %.0f wind %.1f balToday %.2f hr=%d n=%d\n",
                 wx.temp, wx.feels, wx.dew, wx.rh, wx.wind,
-                wx.n ? wx.ddef[wx.todayIdx] : 0.0, wx.n, wx.todayIdx);
+                wx.n ? wx.ddef[wx.todayIdx] : 0.0, gHour, wx.n);
   return true;
+}
+
+// =====================================================================
+// backlight / brightness
+void applyBrightness() {
+  bool night = (gHour >= NIGHT_START || gHour < NIGHT_END);
+  int b = night ? NIGHT_BRI : DAY_BRI;
+#if USE_PIR
+  if (millis() - lastMotion < WAKE_MS) b = DAY_BRI;
+#endif
+  if (b != curBri) { ledcWrite(BL_CH, b); curBri = b; }
+}
+
+// ---------- weather icons ----------
+void drawSun(int cx, int cy, int r, uint16_t col) {
+  tft.fillCircle(cx, cy, r, col);
+  for (int a = 0; a < 360; a += 45) {
+    float rad = a * 0.01745329;
+    tft.drawLine(cx + cosf(rad) * (r + 3), cy + sinf(rad) * (r + 3),
+                 cx + cosf(rad) * (r + 7), cy + sinf(rad) * (r + 7), col);
+  }
+}
+void drawCloud(int cx, int cy, int w, uint16_t col) {
+  int r = w / 3;
+  tft.fillCircle(cx - r, cy, r, col);
+  tft.fillCircle(cx + r, cy, (int)(r * 0.85), col);
+  tft.fillCircle(cx, cy - (int)(r * 0.7), (int)(r * 1.05), col);
+  tft.fillRect(cx - r, cy, 2 * r, r, col);
+}
+void drawWxIcon(int cx, int cy, int scale, int code) {
+  int r = scale / 3;
+  if (code <= 1) { drawSun(cx, cy, scale / 2, TFT_YELLOW); return; }
+  if (code == 2) { drawSun(cx - scale / 3, cy - scale / 4, scale / 4, TFT_YELLOW);
+                   drawCloud(cx + scale / 6, cy + scale / 6, scale, CLOUDC); return; }
+  if (code == 3 || code == 45 || code == 48) {
+    drawCloud(cx, cy, scale, CLOUDC);
+    if (code >= 45) for (int i = 0; i < 2; i++) tft.drawLine(cx - r, cy + r + 4 + i * 4, cx + r, cy + r + 4 + i * 4, CLOUDC);
+    return;
+  }
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+    drawCloud(cx, cy - 2, scale, CLOUDC);
+    int yb = cy - 2 + r;
+    for (int i = 0; i < 3; i++) { int x = cx - r + i * r; tft.drawLine(x, yb + 3, x - 3, yb + 10, ACCENT); }
+    return;
+  }
+  if ((code >= 71 && code <= 77) || code == 85 || code == 86) {
+    drawCloud(cx, cy - 2, scale, CLOUDC);
+    int yb = cy - 2 + r;
+    for (int i = 0; i < 3; i++) { int x = cx - r + i * r; tft.fillCircle(x, yb + 6, 2, FG); }
+    return;
+  }
+  if (code >= 95) {
+    drawCloud(cx, cy - 2, scale, CLOUDC);
+    int yb = cy - 2 + r;
+    tft.fillTriangle(cx - 2, yb + 2, cx + 4, yb + 2, cx - 1, yb + 9, TFT_YELLOW);
+    tft.fillTriangle(cx - 1, yb + 6, cx + 5, yb + 6, cx, yb + 13, TFT_YELLOW);
+    return;
+  }
+  drawCloud(cx, cy, scale, CLOUDC);
 }
 
 // =====================================================================
@@ -301,6 +379,16 @@ void drawLocFooter() {
   else if (gZip.length()) loc = "ZIP " + gZip;
   else loc = String(gLat, 2) + ", " + String(gLon, 2);
   tft.drawString(loc, SCR_W / 2, SCR_H - 4, 2);
+}
+
+void drawUpdated() {
+  tft.fillRect(0, SCR_H - 18, 78, 18, BG);
+  tft.setTextDatum(BL_DATUM);
+  tft.setTextColor(DIM, BG);
+  String s;
+  if (!wx.valid) s = "no data";
+  else { unsigned long m = (millis() - lastFetch) / 60000UL; s = "upd " + String((unsigned long)m) + "m"; }
+  tft.drawString(s, 6, SCR_H - 3, 2);
 }
 
 void rowLV(int y, const char* label, const String& val, uint16_t vc = FG) {
@@ -331,13 +419,14 @@ void drawScrollbar() {
 // ---------- Now (current) ----------
 void drawCurrent() {
   clearContent();
-  if (!wx.valid) { drawNoData(); return; }
+  if (!wx.valid) { drawNoData(); drawUpdated(); return; }
   int ti = wx.todayIdx;
+  drawWxIcon(58, 116, 34, wx.code);
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(FG, BG);
-  tft.drawString(f1(wx.temp), SCR_W / 2 - 30, 116, 7);
+  tft.drawString(f1(wx.temp), SCR_W / 2 - 24, 116, 7);
   tft.setTextDatum(ML_DATUM);
-  tft.drawString("F", SCR_W / 2 + 92, 100, 4);
+  tft.drawString("F", SCR_W / 2 + 98, 100, 4);
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(ACCENT, BG);
   tft.drawString(wmo(wx.code), SCR_W / 2, 168, 4);
@@ -352,6 +441,7 @@ void drawCurrent() {
     rowLV(y, "Rain today", f2(wx.drain[ti], " in")); y += 37;
   }
   drawLocFooter();
+  drawUpdated();
 }
 
 // ---------- Fcst (7-day: hi/lo, wind, humidity, dewpoint) ----------
@@ -360,15 +450,14 @@ void drawForecast() {
   tft.setTextDatum(TC_DATUM);
   tft.setTextColor(ACCENT, BG);
   tft.drawString("7-day forecast", SCR_W / 2, 58, 4);
-  if (!wx.valid) { drawNoData(); return; }
+  if (!wx.valid) { drawNoData(); drawUpdated(); return; }
   int y = 86;
   for (int i = wx.todayIdx; i < wx.n && i <= wx.todayIdx + 6; i++) {
-    // line 1: day + hi/lo (font 4)
     tft.setTextDatum(TL_DATUM); tft.setTextColor(FG, BG);
     tft.drawString(i == wx.todayIdx ? "Today" : mmdd(wx.date[i]), 18, y, 4);
+    drawWxIcon(158, y + 13, 18, wx.dcode[i]);
     tft.setTextDatum(TR_DATUM); tft.setTextColor(FG, BG);
     tft.drawString(f0(wx.dmax[i]) + " / " + f0(wx.dmin[i]), SCR_W - 18, y, 4);
-    // line 2: wind / humidity / dewpoint (font 2)
     int y2 = y + 27;
     tft.setTextColor(DIM, BG);
     tft.setTextDatum(TL_DATUM); tft.drawString("Wind " + f0(wx.dwind[i]) + " mph", 18, y2, 2);
@@ -377,6 +466,7 @@ void drawForecast() {
     y += 50;
   }
   drawLocFooter();
+  drawUpdated();
 }
 
 // ---------- Rain (past week + forecast, scrollable) ----------
@@ -385,7 +475,7 @@ void drawRain() {
   tft.setTextDatum(TC_DATUM);
   tft.setTextColor(ACCENT, BG);
   tft.drawString("Rain", SCR_W / 2, 58, 4);
-  if (!wx.valid) { drawNoData(); return; }
+  if (!wx.valid) { drawNoData(); drawUpdated(); return; }
   tft.setTextDatum(TC_DATUM); tft.setTextColor(DIM, BG);
   tft.drawString("past week + forecast", SCR_W / 2, 84, 2);
   tft.setTextColor(DIM, BG);
@@ -411,6 +501,7 @@ void drawRain() {
   }
   drawScrollbar();
   drawLocFooter();
+  drawUpdated();
 }
 
 // ---------- Soil ----------
@@ -419,7 +510,7 @@ void drawSoil() {
   tft.setTextDatum(TC_DATUM);
   tft.setTextColor(ACCENT, BG);
   tft.drawString("Soil (current)", SCR_W / 2, 60, 4);
-  if (!wx.valid) { drawNoData(); return; }
+  if (!wx.valid) { drawNoData(); drawUpdated(); return; }
   int y = 104;
   tft.setTextDatum(TL_DATUM); tft.setTextColor(DIM, BG);
   tft.drawString("Moisture (vol %)", 18, y, 2); y += 30;
@@ -433,6 +524,7 @@ void drawSoil() {
   rowLV(y, "2.4 in",  f1(wx.st[1], " F")); y += 36;
   rowLV(y, "7.1 in",  f1(wx.st[2], " F")); y += 36;
   drawLocFooter();
+  drawUpdated();
 }
 
 // ---------- Water (running balance, past week + forecast, scrollable) ----------
@@ -441,7 +533,7 @@ void drawWater() {
   tft.setTextDatum(TC_DATUM);
   tft.setTextColor(ACCENT, BG);
   tft.drawString("Water balance", SCR_W / 2, 58, 4);
-  if (!wx.valid) { drawNoData(); return; }
+  if (!wx.valid) { drawNoData(); drawUpdated(); return; }
   tft.setTextDatum(TC_DATUM); tft.setTextColor(DIM, BG);
   tft.drawString("running balance since last rain (in)", SCR_W / 2, 84, 2);
   tft.setTextColor(DIM, BG);
@@ -470,6 +562,7 @@ void drawWater() {
   }
   drawScrollbar();
   drawLocFooter();
+  drawUpdated();
 }
 
 // ---------- settings / ZIP keypad ----------
@@ -602,7 +695,14 @@ void setup() {
   delay(300);
   Serial.println("\n=== CYD weather dashboard ===");
 
-  pinMode(BL_PIN, OUTPUT); digitalWrite(BL_PIN, HIGH);
+  ledcSetup(BL_CH, 5000, 8);
+  ledcAttachPin(BL_PIN, BL_CH);
+  ledcWrite(BL_CH, DAY_BRI);
+  curBri = DAY_BRI;
+#if USE_PIR
+  pinMode(PIR_PIN, INPUT);
+#endif
+
   tft.init(); tft.setRotation(0); tft.fillScreen(BG);
 
   Wire.begin(TOUCH_SDA, TOUCH_SCL);
@@ -654,6 +754,13 @@ void loop() {
     if (wasTouched && !dragging) handleTap(pressX, pressY);
   }
   wasTouched = now;
+
+#if USE_PIR
+  if (digitalRead(PIR_PIN) == HIGH) lastMotion = millis();
+#endif
+  applyBrightness();
+
+  if (millis() - lastClockDraw > 30000) { lastClockDraw = millis(); if (curTab != 5) drawUpdated(); }
 
   if (WiFi.status() == WL_CONNECTED && millis() - lastFetch > (unsigned long)REFRESH_MIN * 60UL * 1000UL) {
     if (fetchWeather() && curTab != 5) drawCurrentTab();
