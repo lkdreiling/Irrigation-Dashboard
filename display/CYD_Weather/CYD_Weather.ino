@@ -298,14 +298,22 @@ bool fetchWeather() {
 }
 
 // =====================================================================
-// backlight / brightness
+// backlight / brightness (LEDC API differs between ESP32 core 2.x and 3.x)
+void blWrite(int duty) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(BL_PIN, duty);
+#else
+  ledcWrite(BL_CH, duty);
+#endif
+}
+
 void applyBrightness() {
   bool night = (gHour >= NIGHT_START || gHour < NIGHT_END);
   int b = night ? NIGHT_BRI : DAY_BRI;
 #if USE_PIR
   if (millis() - lastMotion < WAKE_MS) b = DAY_BRI;
 #endif
-  if (b != curBri) { ledcWrite(BL_CH, b); curBri = b; }
+  if (b != curBri) { blWrite(b); curBri = b; }
 }
 
 // ---------- weather icons ----------
@@ -695,9 +703,13 @@ void setup() {
   delay(300);
   Serial.println("\n=== CYD weather dashboard ===");
 
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcAttach(BL_PIN, 5000, 8);
+#else
   ledcSetup(BL_CH, 5000, 8);
   ledcAttachPin(BL_PIN, BL_CH);
-  ledcWrite(BL_CH, DAY_BRI);
+#endif
+  blWrite(DAY_BRI);
   curBri = DAY_BRI;
 #if USE_PIR
   pinMode(PIR_PIN, INPUT);
