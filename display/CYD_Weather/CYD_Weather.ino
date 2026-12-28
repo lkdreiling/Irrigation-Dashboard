@@ -1,11 +1,9 @@
 // CYD_Weather.ino -- on-device local weather dashboard for the ESP32-3248S035C
-// "Cheap Yellow Display". Pulls Open-Meteo over WiFi and shows Now / Rain /
-// Soil / Water tabs, plus a Set(tings) tab to pick location by ZIP on the
-// touchscreen -- the ZIP is geocoded and saved to flash, so it survives reboots.
+// "Cheap Yellow Display". Pulls Open-Meteo over WiFi.
 //
-// Water tab shows a running soil-water balance (rain - ET0, capped at 0),
-// seeded with ~15 days of recent history so it reflects the deficit since the
-// last rain. Soil depths are shown in inches.
+// Tabs: Now (current) | Fcst (7-day) | Rain (past week + forecast, scrollable)
+//       | Soil (current, depths in inches) | Water (running balance, scrollable)
+//       | Set (pick location by ZIP on the touchscreen; saved to flash).
 //
 // Board: ESP32 Dev Module.
 // Libraries: TFT_eSPI, TAMC_GT911, ArduinoJson, Preferences (built in), WiFi.
@@ -39,16 +37,22 @@ Preferences prefs;
 #define SCR_H 480
 #define TABBAR_H 48
 #define CONTENT_Y 52
+#define NTABS 6
 
 #define BG      TFT_BLACK
 #define FG      TFT_WHITE
 #define ACCENT  TFT_CYAN
-#define DIM     0x8410     // grey
-#define TABBG   0x18E3     // dark grey
-#define TABSEL  0x02B5     // teal
+#define DIM     0x8410
+#define TABBG   0x18E3
+#define TABSEL  0x02B5
 
-const char* TAB_NAMES[5] = {"Now", "Rain", "Soil", "Water", "Set"};
+const char* TAB_NAMES[NTABS] = {"Now", "Fcst", "Rain", "Soil", "Water", "Set"};
 int curTab = 0;
+
+// scrollable-list viewport (Rain + Water); leaves room for the location footer
+#define LIST_TOP 118
+#define LIST_BOT 456
+#define LIST_ROWH 34
 
 // ---------- location ----------
 float  gLat = WX_LATITUDE;
@@ -57,20 +61,25 @@ String gZip = "";
 String gPlace = "";
 
 // ---------- weather data ----------
+// Daily window holds ~7 past days + today + ~6 forecast days; todayIdx marks today.
 struct Wx {
   bool  valid = false;
   float temp = NAN, feels = NAN, dew = NAN, rh = NAN, wind = NAN, gust = NAN, precipNow = NAN;
   int   code = -1;
-  int   days = 0;                        // display days (today forward, up to 7)
-  String dDate[7];
-  int   dCode[7];
-  float dMax[7], dMin[7], dRain[7], dProb[7], dEt0[7], dDef[7];  // dDef = running balance
-  float sm[4] = {NAN, NAN, NAN, NAN};    // soil moisture 0-1, 1-3, 3-9, 9-27 cm (m3/m3)
-  float st[3] = {NAN, NAN, NAN};         // soil temp 0, 6, 18 cm (F)
+  int   n = 0;           // number of days in the window
+  int   todayIdx = 0;    // index of today within the window
+  String date[24];
+  int   dcode[24];
+  float dmax[24], dmin[24], drain[24], dprob[24], det0[24], ddef[24];
+  float sm[4] = {NAN, NAN, NAN, NAN};   // soil moisture 0-1,1-3,3-9,9-27 cm (m3/m3)
+  float st[3] = {NAN, NAN, NAN};        // soil temp 0,6,18 cm (F)
 } wx;
 
 // ---------- input state ----------
 bool wasTouched = false;
+int  pressX = 0, pressY = 0, lastDragY = 0, dragAccum = 0;
+bool dragging = false;
+int  scrollRow = 0;
 String zipEntry = "";
 unsigned long lastFetch = 0;
 
@@ -96,7 +105,7 @@ const char* wmo(int c) {
   }
 }
 
-String mmdd(const String& iso) {        // "2026-12-28" -> "12/28"
+String mmdd(const String& iso) {
   if (iso.length() >= 10) return iso.substring(5, 7) + "/" + iso.substring(8, 10);
   return iso;
 }
@@ -175,8 +184,7 @@ bool fetchWeather() {
   String today   = nowTime.substring(0, 10);
   String nowH13  = nowTime.substring(0, 13);
 
-  // parse the whole daily series (history + forecast)
-  const int MAXD = 32;
+  const int MAXD = 40;
   int total = d1["daily"]["time"].size();
   if (total > MAXD) total = MAXD;
   String aDate[MAXD]; int aCode[MAXD];
@@ -191,7 +199,7 @@ bool fetchWeather() {
     aEt0[i]  = d1["daily"]["et0_fao_evapotranspiration"][i]    | NAN;
   }
 
-  // running soil-water balance: add (rain - ET0) each day, cap at 0 (excess runs off)
+  // running soil-water balance across the full series (cap at 0)
   float bal = 0;
   for (int i = 0; i < total; i++) {
     float r = isnan(aRain[i]) ? 0 : aRain[i];
@@ -201,21 +209,23 @@ bool fetchWeather() {
     aDef[i] = bal;
   }
 
-  // find today, then expose today..+6 for the tabs
+  // locate today, build a window: 7 past days .. 6 forecast days
   int ti = -1;
   for (int i = 0; i < total; i++) if (aDate[i] == today) { ti = i; break; }
   if (ti < 0) ti = (total > 7) ? total - 7 : 0;
-  int n = total - ti; if (n > 7) n = 7;
-  wx.days = n;
-  for (int i = 0; i < n; i++) {
-    int k = ti + i;
-    wx.dDate[i] = aDate[k]; wx.dCode[i] = aCode[k];
-    wx.dMax[i] = aMax[k]; wx.dMin[i] = aMin[k];
-    wx.dRain[i] = aRain[k]; wx.dProb[i] = aProb[k];
-    wx.dEt0[i] = aEt0[k]; wx.dDef[i] = aDef[k];
+  int start = ti - 7; if (start < 0) start = 0;
+  int end   = ti + 6; if (end > total - 1) end = total - 1;
+  wx.n = end - start + 1;
+  wx.todayIdx = ti - start;
+  for (int i = 0; i < wx.n; i++) {
+    int k = start + i;
+    wx.date[i] = aDate[k]; wx.dcode[i] = aCode[k];
+    wx.dmax[i] = aMax[k]; wx.dmin[i] = aMin[k];
+    wx.drain[i] = aRain[k]; wx.dprob[i] = aProb[k];
+    wx.det0[i] = aEt0[k]; wx.ddef[i] = aDef[k];
   }
 
-  // ---------- call 2: current-hour soil (separate call keeps payload small) ----------
+  // ---------- call 2: current-hour soil ----------
   String u2 = "https://api.open-meteo.com/v1/forecast";
   u2 += "?latitude="  + String(gLat, 4);
   u2 += "&longitude=" + String(gLon, 4);
@@ -237,8 +247,9 @@ bool fetchWeather() {
 
   wx.valid = true;
   lastFetch = millis();
-  Serial.printf("Now %.1fF feels %.1f dew %.1f RH %.0f wind %.1f  balToday %.2f\n",
-                wx.temp, wx.feels, wx.dew, wx.rh, wx.wind, wx.days ? wx.dDef[0] : 0.0);
+  Serial.printf("Now %.1fF feels %.1f dew %.1f RH %.0f wind %.1f balToday %.2f n=%d ti=%d\n",
+                wx.temp, wx.feels, wx.dew, wx.rh, wx.wind,
+                wx.n ? wx.ddef[wx.todayIdx] : 0.0, wx.n, wx.todayIdx);
   return true;
 }
 
@@ -246,8 +257,8 @@ bool fetchWeather() {
 void clearContent() { tft.fillRect(0, CONTENT_Y, SCR_W, SCR_H - CONTENT_Y, BG); }
 
 void drawTabs() {
-  int w = SCR_W / 5;
-  for (int i = 0; i < 5; i++) {
+  int w = SCR_W / NTABS;
+  for (int i = 0; i < NTABS; i++) {
     int x = i * w;
     uint16_t bg = (i == curTab) ? TABSEL : TABBG;
     tft.fillRect(x, 0, w - 1, TABBAR_H, bg);
@@ -255,6 +266,13 @@ void drawTabs() {
     tft.setTextColor((i == curTab) ? FG : DIM, bg);
     tft.drawString(TAB_NAMES[i], x + w / 2, TABBAR_H / 2, 2);
   }
+}
+
+void drawLocFooter() {
+  tft.setTextDatum(BC_DATUM);
+  tft.setTextColor(DIM, BG);
+  String loc = gPlace.length() ? gPlace : (gZip.length() ? ("ZIP " + gZip) : (String(gLat, 2) + ", " + String(gLon, 2)));
+  tft.drawString(loc, SCR_W / 2, SCR_H - 4, 2);
 }
 
 void rowLV(int y, const char* label, const String& val, uint16_t vc = FG) {
@@ -272,9 +290,21 @@ void drawNoData() {
   tft.drawString("No data yet", SCR_W / 2, 240, 4);
 }
 
-void drawNow() {
+void drawScrollbar() {
+  int vis = (LIST_BOT - LIST_TOP) / LIST_ROWH;
+  int maxStart = wx.n - vis; if (maxStart <= 0) return;
+  int trackH = LIST_BOT - LIST_TOP;
+  tft.fillRect(SCR_W - 6, LIST_TOP, 4, trackH, TABBG);
+  int thumbH = trackH * vis / wx.n; if (thumbH < 16) thumbH = 16;
+  int thumbY = LIST_TOP + (trackH - thumbH) * scrollRow / maxStart;
+  tft.fillRect(SCR_W - 6, thumbY, 4, thumbH, ACCENT);
+}
+
+// ---------- Now (current) ----------
+void drawCurrent() {
   clearContent();
   if (!wx.valid) { drawNoData(); return; }
+  int ti = wx.todayIdx;
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(FG, BG);
   tft.drawString(f1(wx.temp), SCR_W / 2 - 30, 116, 7);
@@ -284,84 +314,134 @@ void drawNow() {
   tft.setTextColor(ACCENT, BG);
   tft.drawString(wmo(wx.code), SCR_W / 2, 168, 4);
   int y = 200;
-  rowLV(y, "Feels like", f1(wx.feels, " F"));                y += 37;
-  rowLV(y, "Dew point",  f1(wx.dew, " F"));                  y += 37;
-  rowLV(y, "Humidity",   f1(wx.rh, " %"));                   y += 37;
-  rowLV(y, "Wind",       f1(wx.wind, " mph"));               y += 37;
-  rowLV(y, "Gusts",      f1(wx.gust, " mph"));               y += 37;
-  if (wx.days > 0) {
-    rowLV(y, "High / Low", f1(wx.dMax[0]) + " / " + f1(wx.dMin[0])); y += 37;
-    rowLV(y, "Rain today", f2(wx.dRain[0], " in"));          y += 37;
+  rowLV(y, "Feels like", f1(wx.feels, " F"));  y += 37;
+  rowLV(y, "Dew point",  f1(wx.dew, " F"));    y += 37;
+  rowLV(y, "Humidity",   f1(wx.rh, " %"));     y += 37;
+  rowLV(y, "Wind",       f1(wx.wind, " mph")); y += 37;
+  rowLV(y, "Gusts",      f1(wx.gust, " mph")); y += 37;
+  if (wx.n > 0) {
+    rowLV(y, "High / Low", f1(wx.dmax[ti]) + " / " + f1(wx.dmin[ti])); y += 37;
+    rowLV(y, "Rain today", f2(wx.drain[ti], " in")); y += 37;
   }
-  tft.setTextDatum(BC_DATUM);
-  tft.setTextColor(DIM, BG);
-  String loc = gPlace.length() ? gPlace : (gZip.length() ? ("ZIP " + gZip) : (String(gLat, 2) + ", " + String(gLon, 2)));
-  tft.drawString(loc, SCR_W / 2, SCR_H - 4, 2);
+  drawLocFooter();
 }
 
-void drawDailyList(const char* title, bool water) {
+// ---------- Fcst (7-day) ----------
+void drawForecast() {
   clearContent();
   tft.setTextDatum(TC_DATUM);
   tft.setTextColor(ACCENT, BG);
-  tft.drawString(title, SCR_W / 2, 58, 4);
+  tft.drawString("7-day forecast", SCR_W / 2, 58, 4);
   if (!wx.valid) { drawNoData(); return; }
   int y = 92;
-  if (water) {
-    tft.setTextDatum(TC_DATUM); tft.setTextColor(DIM, BG);
-    tft.drawString("Running balance since last rain (in)", SCR_W / 2, y, 2);
-    y += 24;
-  }
   tft.setTextColor(DIM, BG);
   tft.setTextDatum(TL_DATUM); tft.drawString("Day", 18, y, 2);
-  if (water) {
-    tft.setTextDatum(TC_DATUM); tft.drawString("ET0", 150, y, 2);
-    tft.setTextDatum(TC_DATUM); tft.drawString("Rain", 220, y, 2);
-    tft.setTextDatum(TR_DATUM); tft.drawString("Bal", SCR_W - 18, y, 2);
-  } else {
-    tft.setTextDatum(TC_DATUM); tft.drawString("Chance", 185, y, 2);
-    tft.setTextDatum(TR_DATUM); tft.drawString("Amount", SCR_W - 18, y, 2);
-  }
-  y += 28;
-  for (int i = 0; i < wx.days; i++) {
+  tft.setTextDatum(TC_DATUM); tft.drawString("Hi / Lo", 185, y, 2);
+  tft.setTextDatum(TR_DATUM); tft.drawString("Rain%", SCR_W - 18, y, 2);
+  y += 30;
+  for (int i = wx.todayIdx; i < wx.n && i <= wx.todayIdx + 6; i++) {
     tft.setTextDatum(TL_DATUM); tft.setTextColor(FG, BG);
-    tft.drawString(i == 0 ? "Today" : mmdd(wx.dDate[i]), 18, y, 2);
-    if (water) {
-      tft.setTextDatum(TC_DATUM); tft.setTextColor(FG, BG);
-      tft.drawString(f2(wx.dEt0[i]), 150, y, 2);
-      tft.setTextDatum(TC_DATUM);
-      tft.drawString(f2(wx.dRain[i]), 220, y, 2);
-      float b = wx.dDef[i];
-      uint16_t c = (b <= -1.0) ? TFT_RED : (b < -0.01 ? TFT_ORANGE : TFT_GREEN);
-      tft.setTextDatum(TR_DATUM); tft.setTextColor(c, BG);
-      tft.drawString(f2(b), SCR_W - 18, y, 2);
-    } else {
-      tft.setTextDatum(TC_DATUM); tft.setTextColor(FG, BG);
-      tft.drawString(f0(wx.dProb[i], "%"), 185, y, 2);
-      tft.setTextDatum(TR_DATUM); tft.setTextColor(ACCENT, BG);
-      tft.drawString(f2(wx.dRain[i], " in"), SCR_W - 18, y, 2);
-    }
-    y += 40;
+    tft.drawString(i == wx.todayIdx ? "Today" : mmdd(wx.date[i]), 18, y, 2);
+    tft.setTextDatum(TC_DATUM); tft.setTextColor(FG, BG);
+    tft.drawString(f0(wx.dmax[i]) + " / " + f0(wx.dmin[i]), 185, y, 2);
+    tft.setTextDatum(TR_DATUM); tft.setTextColor(ACCENT, BG);
+    tft.drawString(f0(wx.dprob[i], "%"), SCR_W - 18, y, 2);
+    y += 44;
   }
+  drawLocFooter();
 }
 
+// ---------- Rain (past week + forecast, scrollable) ----------
+void drawRain() {
+  clearContent();
+  tft.setTextDatum(TC_DATUM);
+  tft.setTextColor(ACCENT, BG);
+  tft.drawString("Rain", SCR_W / 2, 58, 4);
+  if (!wx.valid) { drawNoData(); return; }
+  tft.setTextDatum(TC_DATUM); tft.setTextColor(DIM, BG);
+  tft.drawString("past week + forecast", SCR_W / 2, 84, 2);
+  tft.setTextColor(DIM, BG);
+  tft.setTextDatum(TL_DATUM); tft.drawString("Day", 18, 100, 2);
+  tft.setTextDatum(TC_DATUM); tft.drawString("Chance", 170, 100, 2);
+  tft.setTextDatum(TR_DATUM); tft.drawString("Amount", SCR_W - 24, 100, 2);
+
+  int vis = (LIST_BOT - LIST_TOP) / LIST_ROWH;
+  for (int r = 0; r < vis; r++) {
+    int idx = scrollRow + r;
+    if (idx >= wx.n) break;
+    int y = LIST_TOP + r * LIST_ROWH;
+    bool isToday = (idx == wx.todayIdx);
+    bool past = (idx < wx.todayIdx);
+    tft.setTextDatum(TL_DATUM);
+    tft.setTextColor(isToday ? ACCENT : FG, BG);
+    tft.drawString(isToday ? "Today" : mmdd(wx.date[idx]), 18, y, 2);
+    tft.setTextDatum(TC_DATUM); tft.setTextColor(past ? DIM : FG, BG);
+    tft.drawString(past ? "--" : f0(wx.dprob[idx], "%"), 170, y, 2);
+    tft.setTextDatum(TR_DATUM);
+    tft.setTextColor((wx.drain[idx] > 0.004) ? ACCENT : DIM, BG);
+    tft.drawString(f2(wx.drain[idx]), SCR_W - 24, y, 2);
+  }
+  drawScrollbar();
+  drawLocFooter();
+}
+
+// ---------- Soil ----------
 void drawSoil() {
   clearContent();
   tft.setTextDatum(TC_DATUM);
   tft.setTextColor(ACCENT, BG);
   tft.drawString("Soil (current)", SCR_W / 2, 60, 4);
   if (!wx.valid) { drawNoData(); return; }
-  int y = 110;
+  int y = 104;
   tft.setTextDatum(TL_DATUM); tft.setTextColor(DIM, BG);
   tft.drawString("Moisture (vol %)", 18, y, 2); y += 30;
   rowLV(y, "0-0.4 in",   f2(wx.sm[0] * 100.0, " %")); y += 36;
   rowLV(y, "0.4-1.2 in", f2(wx.sm[1] * 100.0, " %")); y += 36;
   rowLV(y, "1.2-3.5 in", f2(wx.sm[2] * 100.0, " %")); y += 36;
-  rowLV(y, "3.5-10.6 in", f2(wx.sm[3] * 100.0, " %")); y += 44;
+  rowLV(y, "3.5-10.6 in", f2(wx.sm[3] * 100.0, " %")); y += 42;
   tft.setTextDatum(TL_DATUM); tft.setTextColor(DIM, BG);
   tft.drawString("Temperature", 18, y, 2); y += 30;
-  rowLV(y, "Surface",  f1(wx.st[0], " F")); y += 36;
-  rowLV(y, "2.4 in",   f1(wx.st[1], " F")); y += 36;
-  rowLV(y, "7.1 in",   f1(wx.st[2], " F")); y += 36;
+  rowLV(y, "Surface", f1(wx.st[0], " F")); y += 36;
+  rowLV(y, "2.4 in",  f1(wx.st[1], " F")); y += 36;
+  rowLV(y, "7.1 in",  f1(wx.st[2], " F")); y += 36;
+  drawLocFooter();
+}
+
+// ---------- Water (running balance, past week + forecast, scrollable) ----------
+void drawWater() {
+  clearContent();
+  tft.setTextDatum(TC_DATUM);
+  tft.setTextColor(ACCENT, BG);
+  tft.drawString("Water balance", SCR_W / 2, 58, 4);
+  if (!wx.valid) { drawNoData(); return; }
+  tft.setTextDatum(TC_DATUM); tft.setTextColor(DIM, BG);
+  tft.drawString("running balance since last rain (in)", SCR_W / 2, 84, 2);
+  tft.setTextColor(DIM, BG);
+  tft.setTextDatum(TL_DATUM); tft.drawString("Day", 18, 100, 2);
+  tft.setTextDatum(TC_DATUM); tft.drawString("ET0", 140, 100, 2);
+  tft.setTextDatum(TC_DATUM); tft.drawString("Rain", 205, 100, 2);
+  tft.setTextDatum(TR_DATUM); tft.drawString("Bal", SCR_W - 24, 100, 2);
+
+  int vis = (LIST_BOT - LIST_TOP) / LIST_ROWH;
+  for (int r = 0; r < vis; r++) {
+    int idx = scrollRow + r;
+    if (idx >= wx.n) break;
+    int y = LIST_TOP + r * LIST_ROWH;
+    bool isToday = (idx == wx.todayIdx);
+    tft.setTextDatum(TL_DATUM);
+    tft.setTextColor(isToday ? ACCENT : FG, BG);
+    tft.drawString(isToday ? "Today" : mmdd(wx.date[idx]), 18, y, 2);
+    tft.setTextDatum(TC_DATUM); tft.setTextColor(FG, BG);
+    tft.drawString(f2(wx.det0[idx]), 140, y, 2);
+    tft.setTextDatum(TC_DATUM);
+    tft.drawString(f2(wx.drain[idx]), 205, y, 2);
+    float b = wx.ddef[idx];
+    uint16_t c = (b <= -1.0) ? TFT_RED : (b < -0.01 ? TFT_ORANGE : TFT_GREEN);
+    tft.setTextDatum(TR_DATUM); tft.setTextColor(c, BG);
+    tft.drawString(f2(b), SCR_W - 24, y, 2);
+  }
+  drawScrollbar();
+  drawLocFooter();
 }
 
 // ---------- settings / ZIP keypad ----------
@@ -416,12 +496,22 @@ void drawSettings() {
 
 void drawCurrentTab() {
   switch (curTab) {
-    case 0: drawNow(); break;
-    case 1: drawDailyList("Rain forecast", false); break;
-    case 2: drawSoil(); break;
-    case 3: drawDailyList("Water balance", true); break;
-    case 4: drawSettings(); break;
+    case 0: drawCurrent();  break;
+    case 1: drawForecast(); break;
+    case 2: drawRain();     break;
+    case 3: drawSoil();     break;
+    case 4: drawWater();    break;
+    case 5: drawSettings(); break;
   }
+}
+
+bool isScrollTab(int t) { return (t == 2 || t == 4); }
+
+void clampScroll() {
+  int vis = (LIST_BOT - LIST_TOP) / LIST_ROWH;
+  int maxStart = wx.n - vis; if (maxStart < 0) maxStart = 0;
+  if (scrollRow < 0) scrollRow = 0;
+  if (scrollRow > maxStart) scrollRow = maxStart;
 }
 
 // =====================================================================
@@ -457,12 +547,17 @@ void handleSettingsTap(int x, int y) {
 
 void handleTap(int x, int y) {
   if (y < TABBAR_H) {
-    int w = SCR_W / 5; int t = x / w;
-    if (t < 0) t = 0; if (t > 4) t = 4;
-    if (t != curTab) { curTab = t; drawTabs(); drawCurrentTab(); }
+    int w = SCR_W / NTABS; int t = x / w;
+    if (t < 0) t = 0; if (t > NTABS - 1) t = NTABS - 1;
+    if (t != curTab) {
+      curTab = t;
+      scrollRow = isScrollTab(t) ? wx.todayIdx : 0;
+      clampScroll();
+      drawTabs(); drawCurrentTab();
+    }
     return;
   }
-  if (curTab == 4) handleSettingsTap(x, y);
+  if (curTab == 5) handleSettingsTap(x, y);
 }
 
 // =====================================================================
@@ -513,15 +608,25 @@ void setup() {
 void loop() {
   ts.read();
   bool now = ts.isTouched;
-  if (now && !wasTouched) {
-    int x = (SCR_W - 1) - ts.points[0].x;   // GT911 reads 180 rotated vs display
-    int y = (SCR_H - 1) - ts.points[0].y;
-    handleTap(x, y);
+  if (now) {
+    int tx = (SCR_W - 1) - ts.points[0].x;   // GT911 reads 180 rotated vs display
+    int ty = (SCR_H - 1) - ts.points[0].y;
+    if (!wasTouched) {
+      pressX = tx; pressY = ty; lastDragY = ty; dragAccum = 0; dragging = false;
+    } else if (isScrollTab(curTab) && pressY >= LIST_TOP) {   // drag-scroll the list
+      dragAccum += ty - lastDragY; lastDragY = ty;
+      bool changed = false;
+      while (dragAccum <= -LIST_ROWH) { scrollRow++; dragAccum += LIST_ROWH; changed = true; dragging = true; }
+      while (dragAccum >=  LIST_ROWH) { scrollRow--; dragAccum -= LIST_ROWH; changed = true; dragging = true; }
+      if (changed) { clampScroll(); drawCurrentTab(); }
+    }
+  } else {
+    if (wasTouched && !dragging) handleTap(pressX, pressY);
   }
   wasTouched = now;
 
   if (WiFi.status() == WL_CONNECTED && millis() - lastFetch > 15UL * 60UL * 1000UL) {
-    if (fetchWeather() && curTab != 4) drawCurrentTab();
+    if (fetchWeather() && curTab != 5) drawCurrentTab();
   }
   delay(20);
 }
