@@ -51,8 +51,10 @@ void setup() {
 void loop() {
   ts.read();
   if (ts.isTouched) {
-    int x = ts.points[0].x;
-    int y = ts.points[0].y;
+    // GT911 on this board reads 180 degrees rotated vs the display,
+    // so flip both axes to map touch onto screen coordinates.
+    int x = (tft.width()  - 1) - ts.points[0].x;
+    int y = (tft.height() - 1) - ts.points[0].y;
 
     tft.fillCircle(x, y, 5, dotColors[colorIdx]);
     colorIdx = (colorIdx + 1) % 6;
